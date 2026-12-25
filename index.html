@@ -1,0 +1,1998 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>Chibi 3D</title>
+<meta name="description" content="Convierte una skin de Minecraft en una estatua chibi construible en tu survival: Litematica, Blockbench y OBJ.">
+<style>
+  :root{
+    color-scheme:light dark;
+    --bg:#f4f4f5; --panel:#ffffff; --panel2:#fafafa; --chip:#efeff1;
+    --ink:#18181b; --muted:#59595f; --line:#d8d8dc; --line-strong:#bdbdc4;
+    --accent:#b45309; --accent-hover:#9a4708; --accent-ink:#ffffff; --accent-soft:#f7ead9;
+    --red:#b42318; --stage-dark:#17171a; --stage-light:#fafafa;
+    --radius:8px; --radius-panel:10px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0c0c0e; --panel:#151518; --panel2:#1b1b1f; --chip:#222228;
+      --ink:#f4f4f5; --muted:#a7a7ae; --line:#2c2c32; --line-strong:#45454e;
+      --accent-soft:#33240f; --red:#f97066; --stage-dark:#101013;
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  html,body{overflow-x:clip}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    font-size:15px; line-height:1.45;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button,input{font:inherit}
+  button{cursor:pointer}
+  button:disabled{cursor:not-allowed;opacity:.5}
+  button:focus-visible,input:focus-visible,summary:focus-visible,canvas:focus-visible{
+    outline:2px solid var(--accent); outline-offset:2px;
+  }
+  [hidden]{display:none!important}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+  /* ---------- encabezado ---------- */
+  .topbar{background:var(--panel);border-bottom:1px solid var(--line)}
+  .topbar-in{max-width:1280px;margin:0 auto;padding:11px 18px;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  .brand{font-size:16px;font-weight:700;letter-spacing:-.01em}
+  .brand-sub{color:var(--muted);font-size:13px}
+  @media (max-width:520px){.brand-sub{display:none}}
+
+  .wrap{max-width:1280px;margin:0 auto;padding:20px 18px 30px}
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:20px;align-items:start}
+  .layout>*{min-width:0}
+  @media (max-width:900px){
+    .layout{grid-template-columns:1fr}
+    .wrap{padding:14px 12px 104px}
+  }
+
+  /* ---------- vista previa ---------- */
+  .preview{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-panel);overflow:hidden;position:sticky;top:16px}
+  @media (max-width:900px){.preview{position:static}}
+  .stage{position:relative;background:var(--stage-dark)}
+  .stage[data-bg="dark"]{background:var(--stage-dark)}
+  .stage[data-bg="light"]{background:var(--stage-light)}
+  .stage[data-bg="transparent"]{
+    background-color:#d4d4d8;
+    background-image:linear-gradient(45deg,#b6b6be 25%,transparent 25%),linear-gradient(-45deg,#b6b6be 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#b6b6be 75%),linear-gradient(-45deg,transparent 75%,#b6b6be 75%);
+    background-size:22px 22px;background-position:0 0,0 11px,11px -11px,-11px 0;
+  }
+  @media (prefers-color-scheme: dark){
+    .stage[data-bg="transparent"]{background-color:#232329;background-image:linear-gradient(45deg,#31313a 25%,transparent 25%),linear-gradient(-45deg,#31313a 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#31313a 75%),linear-gradient(-45deg,transparent 75%,#31313a 75%)}
+  }
+  #model{display:block;width:min(100%,calc(100vh - 210px));margin:0 auto;aspect-ratio:1/1;touch-action:none;cursor:grab}
+  #model.dragging{cursor:grabbing}
+  @media (max-width:900px){#model{width:min(100%,56vh)}}
+  .stage-badge{
+    position:absolute;top:10px;left:10px;pointer-events:none;
+    background:rgba(12,12,14,.78);color:#f4f4f5;
+    font-size:12.5px;font-weight:600;padding:4px 9px;border-radius:6px;
+    max-width:calc(100% - 156px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .stage-hint{
+    position:absolute;left:10px;bottom:10px;pointer-events:none;
+    background:rgba(12,12,14,.66);color:#e4e4e7;
+    font-size:11.5px;padding:3px 8px;border-radius:6px;
+  }
+  .stage[data-bg="light"] .stage-hint{background:rgba(255,255,255,.82);color:#3f3f46}
+  .stage-tools{position:absolute;top:10px;right:10px;display:flex;gap:6px}
+  .stage-btn{
+    display:inline-grid;place-items:center;width:38px;height:38px;padding:0;
+    border:1px solid rgba(255,255,255,.22);border-radius:7px;
+    background:rgba(12,12,14,.78);color:#f4f4f5;
+  }
+  .stage-btn:hover{border-color:rgba(255,255,255,.45)}
+  .stage-btn svg{width:18px;height:18px}
+  .stage-btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .stage[data-bg="light"] .stage-btn{background:rgba(255,255,255,.88);border-color:#c9c9cf;color:#27272a}
+  .stage[data-bg="light"] .stage-btn:hover{border-color:#a1a1aa}
+  .stage[data-bg="light"] .stage-btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .stage[data-bg="light"] .stage-badge{background:rgba(255,255,255,.88);color:#27272a}
+  .btn-ghost{
+    border:1px solid var(--line);background:var(--panel2);color:var(--ink);
+    border-radius:var(--radius);padding:7px 12px;font-size:13.5px;font-weight:600;min-height:38px;
+    display:inline-flex;align-items:center;gap:7px;
+  }
+  .btn-ghost:hover{border-color:var(--line-strong)}
+  .btn-reset{width:100%;justify-content:center;margin-top:8px;min-height:40px}
+  /* ---------- panel de pasos ---------- */
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-panel);overflow:hidden}
+  .step{padding:18px}
+  .step + .step{border-top:1px solid var(--line)}
+  .step h2{margin:0 0 14px;font-size:15px;font-weight:700;display:flex;align-items:center;gap:9px}
+  .step-n{
+    display:inline-grid;place-items:center;width:22px;height:22px;flex:none;
+    border:1px solid var(--line-strong);border-radius:50%;
+    font-size:12.5px;font-weight:700;color:var(--muted);
+  }
+
+  .current-skin{
+    display:flex;align-items:center;gap:11px;
+    background:var(--panel2);border:1px solid var(--line);border-radius:var(--radius);
+    padding:8px 11px;margin-bottom:14px;min-height:54px;
+  }
+  .current-skin img{width:36px;height:36px;image-rendering:pixelated;border-radius:6px;border:1px solid var(--line);background:var(--chip);flex:none}
+  .current-skin .who{min-width:0;flex:1}
+  .current-skin b{display:block;font-size:14px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .current-skin small{display:block;color:var(--muted);font-size:12.5px;line-height:1.35}
+
+  .tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:14px}
+  .tabs button{
+    border:0;background:transparent;color:var(--muted);
+    padding:8px 12px;font-size:13.5px;font-weight:600;min-height:40px;
+    border-bottom:2px solid transparent;margin-bottom:-1px;border-radius:6px 6px 0 0;
+  }
+  .tabs button:hover{color:var(--ink)}
+  .tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+
+  .user-row{display:flex;gap:8px}
+  .user-row input{
+    flex:1;min-width:0;height:44px;padding:0 12px;
+    background:var(--panel2);border:1px solid var(--line);border-radius:var(--radius);
+    color:var(--ink);font-size:15px;
+  }
+  .user-row input::placeholder{color:var(--muted)}
+  .user-row input[aria-invalid="true"]{border-color:var(--red)}
+  .btn-load{
+    flex:none;height:44px;padding:0 18px;border:1px solid var(--accent);
+    background:var(--accent);color:var(--accent-ink);
+    border-radius:var(--radius);font-weight:700;font-size:14px;
+  }
+  .btn-load:hover:not(:disabled){background:var(--accent-hover)}
+  .field-msg{margin:9px 0 0;font-size:13px;color:var(--red);line-height:1.45}
+  .field-hint{margin:9px 0 0;font-size:12.5px;color:var(--muted);line-height:1.45}
+
+  .drop{
+    display:flex;align-items:center;gap:12px;width:100%;text-align:left;
+    border:1.5px dashed var(--line-strong);background:var(--panel2);color:var(--ink);
+    border-radius:var(--radius);padding:15px 14px;min-height:64px;
+  }
+  .drop:hover,.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+  .drop svg{width:22px;height:22px;flex:none;color:var(--muted)}
+  .drop b{display:block;font-size:14px}
+  .drop small{display:block;color:var(--muted);font-size:12.5px;margin-top:1px}
+
+  .field{margin-top:14px}
+  .field:first-of-type{margin-top:0}
+  .field>span{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+  .seg{display:flex;width:100%;background:var(--chip);border:1px solid var(--line);border-radius:var(--radius);padding:3px;gap:2px}
+  .seg button{
+    flex:1;min-width:0;border:0;background:transparent;color:var(--muted);
+    padding:7px 6px;border-radius:6px;font-size:13.5px;font-weight:600;min-height:38px;line-height:1.25;
+  }
+  .seg button:hover:not(:disabled){color:var(--ink)}
+  .seg button[aria-pressed="true"]{background:var(--panel);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-strong)}
+  .seg .seg-sub{
+    display:block;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:11px;font-weight:400;color:var(--muted);margin-top:1px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+
+  details.materials{margin-top:16px;border-top:1px solid var(--line);padding-top:6px}
+  details>summary{
+    display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;
+    font-size:13.5px;font-weight:600;min-height:36px;padding:2px 0;
+  }
+  details>summary::-webkit-details-marker{display:none}
+  details>summary::after{
+    content:"";width:7px;height:7px;flex:none;margin-left:auto;
+    border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
+    transform:rotate(45deg);transition:transform .15s;
+  }
+  details[open]>summary::after{transform:rotate(225deg)}
+  .switch-row{display:flex;align-items:center;gap:12px;padding:10px 0;cursor:pointer}
+  .switch-row + .switch-row{border-top:1px solid var(--line)}
+  .switch-row .txt{flex:1;min-width:0}
+  .switch-row b{display:block;font-size:13.5px;font-weight:600;line-height:1.3}
+  .switch-row small{display:block;color:var(--muted);font-size:12.5px;line-height:1.35;margin-top:1px}
+  .switch-row input{
+    appearance:none;width:40px;height:23px;flex:none;margin:0;cursor:pointer;
+    border-radius:999px;background:var(--chip);border:1px solid var(--line-strong);position:relative;
+    transition:background .15s;
+  }
+  .switch-row input::after{
+    content:"";position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;
+    background:var(--muted);transition:transform .15s,background .15s;
+  }
+  .switch-row input:checked{background:var(--accent);border-color:var(--accent)}
+  .switch-row input:checked::after{transform:translateX(17px);background:#fff}
+  .summary{margin:0;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+  .summary>div{display:flex;align-items:baseline;justify-content:space-between;gap:14px;padding:8px 12px;background:var(--panel2)}
+  .summary>div:nth-child(even){background:var(--panel)}
+  .summary dt{color:var(--muted);font-size:13px;flex:none}
+  .summary dd{margin:0;font-size:13.5px;font-weight:600;text-align:right;min-width:0}
+  .btn-primary{
+    width:100%;height:48px;margin-top:14px;
+    border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);
+    border-radius:var(--radius);font-size:15px;font-weight:700;
+  }
+  .btn-primary:hover:not(:disabled){background:var(--accent-hover)}
+  .dl-secondary{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px}
+  .dl-secondary button{
+    border:1px solid var(--line);background:var(--panel2);color:var(--ink);
+    border-radius:var(--radius);padding:9px 6px;font-size:13px;font-weight:600;min-height:48px;line-height:1.3;
+  }
+  .dl-secondary button:hover:not(:disabled){border-color:var(--line-strong)}
+  .dl-secondary span{
+    display:block;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:11px;font-weight:400;color:var(--muted);margin-top:1px;
+  }
+  details.materials summary .mat-count{margin-left:auto;color:var(--muted);font-size:12.5px;font-weight:400}
+  details.materials summary::after{margin-left:8px}
+  .mat-tools{display:flex;justify-content:flex-end;margin:8px 0}
+  .mats{border:1px solid var(--line);border-radius:var(--radius);overflow:auto;max-height:440px}
+  .mat{display:grid;grid-template-columns:20px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:7px 11px;background:var(--panel2);font-size:13px}
+  .mat:nth-child(even){background:var(--panel)}
+  .mat .sw{width:18px;height:18px;border-radius:4px;border:1px solid rgba(0,0,0,.28)}
+  .mat .nm{min-width:0}
+  .mat .nm b{display:block;font-weight:600;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mat .nm small{color:var(--muted);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:10.5px}
+  .mat .ct{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:600;text-align:right}
+  .mat .st{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--muted);font-size:11.5px;text-align:right;min-width:96px}
+  .mat.total{border-top:1px solid var(--line-strong);font-weight:700}
+  @media (max-width:520px){.mat{grid-template-columns:20px minmax(0,1fr) auto}.mat .st{display:none}}
+
+  .mobile-bar{display:none}
+  @media (max-width:900px){
+    .mobile-bar{
+      display:flex;align-items:center;gap:12px;
+      position:fixed;left:0;right:0;bottom:0;z-index:40;
+      background:var(--panel);border-top:1px solid var(--line);
+      padding:10px 14px calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    }
+    .mobile-bar-info{flex:none;min-width:0}
+    .mobile-bar-info b{display:block;font-size:13.5px;line-height:1.3;white-space:nowrap}
+    .mobile-bar-info small{display:block;color:var(--muted);font-size:12px;line-height:1.3;white-space:nowrap}
+    .mobile-bar .btn-primary{margin-top:0;height:46px;flex:1}
+  }
+  .toast{
+    position:fixed;left:50%;bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translate(-50%,14px);background:var(--ink);color:var(--bg);
+    padding:11px 16px;border-radius:var(--radius);font-size:14px;font-weight:600;
+    opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50;
+    max-width:min(92vw,540px);text-align:center;
+  }
+  @media (max-width:900px){.toast{bottom:calc(88px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  body.dropping::after{
+    content:"Suelta tu skin PNG";position:fixed;inset:14px;z-index:60;display:grid;place-items:center;
+    border:2px dashed var(--accent);border-radius:14px;
+    background:color-mix(in srgb,var(--bg) 86%,transparent);
+    font-size:22px;font-weight:700;pointer-events:none;
+  }
+  @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+  @media print{.mobile-bar,.toast{display:none!important}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-in">
+    <span class="brand">Chibi 3D</span>
+    <span class="brand-sub">Convierte una skin de Minecraft en una estatua chibi para tu survival</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="layout">
+
+    <section class="preview" aria-label="Vista previa de la estatua">
+      <div class="stage" id="stage" data-bg="dark">
+        <canvas id="model" tabindex="0" aria-label="Estatua chibi en 3D. Arrastra para girarla, o usa las flechas del teclado."></canvas>
+        <span class="stage-badge" id="stageBadge" hidden></span>
+        <div class="stage-tools">
+          <button type="button" class="stage-btn" id="spinBtn" aria-pressed="false" title="Girar automáticamente" aria-label="Girar automáticamente">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+          </button>
+          <button type="button" class="stage-btn" id="bgBtn" title="Fondo de la vista previa: oscuro. Cambiar" aria-label="Fondo de la vista previa: oscuro. Cambiar">
+            <svg id="bgIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+          </button>
+          <button type="button" class="stage-btn" id="resetBtn" title="Centrar la vista" aria-label="Centrar la vista">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+          </button>
+        </div>
+        <span class="stage-hint">Arrastra para girar · zoom con rueda o pellizco</span>
+      </div>
+    </section>
+
+    <div class="panel">
+      <section class="step" aria-labelledby="hSkin">
+        <h2 id="hSkin"><span class="step-n">1</span> Skin</h2>
+        <div class="current-skin" aria-live="polite">
+          <img id="skinThumb" alt="">
+          <div class="who">
+            <b id="skinChipName">Cargando…</b>
+            <small id="skinChipMeta"></small>
+          </div>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Cómo cargar la skin">
+          <button type="button" role="tab" id="tabNombre" aria-controls="panelNombre" aria-selected="true">Nombre de usuario</button>
+          <button type="button" role="tab" id="tabArchivo" aria-controls="panelArchivo" aria-selected="false" tabindex="-1">Archivo PNG</button>
+        </div>
+        <div id="panelNombre" role="tabpanel" aria-labelledby="tabNombre">
+          <form id="userForm" novalidate>
+            <label class="sr-only" for="userInput">Usuario de Minecraft (Java)</label>
+            <div class="user-row">
+              <input id="userInput" type="text" placeholder="Usuario de Minecraft" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="16" aria-describedby="nameHint">
+              <button type="submit" class="btn-load" id="userBtn" disabled>Cargar</button>
+            </div>
+            <p class="field-msg" id="nameMsg" role="alert" hidden></p>
+            <p class="field-hint" id="nameHint">Cuenta Java. Detecta si los brazos son slim.</p>
+          </form>
+        </div>
+        <div id="panelArchivo" role="tabpanel" aria-labelledby="tabArchivo" hidden>
+          <button type="button" class="drop" id="dropBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m6.5 9.5 5.5-5.5 5.5 5.5"/><path d="M4 20h16"/></svg>
+            <span><b>Subir o arrastrar un PNG</b><small>Skin de 64×64 o 64×32</small></span>
+          </button>
+          <input type="file" id="fileInput" accept="image/png,.png" hidden>
+          <p class="field-msg" id="fileMsg" role="alert" hidden></p>
+        </div>
+      </section>
+
+      <section class="step" aria-labelledby="hEstatua">
+        <h2 id="hEstatua"><span class="step-n">2</span> Estatua</h2>
+        <div class="field">
+          <span id="lblBrazos">Brazos</span>
+          <div class="seg" role="group" aria-labelledby="lblBrazos">
+            <button type="button" data-arms="auto" aria-pressed="true" title="Usa el modelo detectado al cargar por nombre">Auto<span class="seg-sub" id="armsAutoSub">sin detectar</span></button>
+            <button type="button" data-arms="classic" aria-pressed="false" title="Brazos de 4 de ancho">Clásico</button>
+            <button type="button" data-arms="slim" aria-pressed="false" title="Brazos de 3 de ancho">Slim</button>
+          </div>
+          <p class="field-hint" id="armsHint" hidden>Skin 64×32: los brazos son clásicos.</p>
+        </div>
+        <div class="field">
+          <span id="lblRelieve">Relieve</span>
+          <div class="seg" role="group" aria-labelledby="lblRelieve">
+            <button type="button" data-relief="none" aria-pressed="false" title="Sin volumen: solo la cáscara">Sin relieve</button>
+            <button type="button" data-relief="suave" aria-pressed="true" title="La segunda capa sobresale 1 bloque">Suave</button>
+          </div>
+        </div>
+        <div class="field">
+          <span id="lblBloques">Bloques</span>
+          <div class="seg" role="group" aria-labelledby="lblBloques">
+            <button type="button" data-palette="plana" aria-pressed="true" title="Solo bloques mate y lisos: se lee bien de cerca">Plana<span class="seg-sub">mate y lisos</span></button>
+            <button type="button" data-palette="amplia" aria-pressed="false" title="Suma bloques con textura y más tonos">Amplia<span class="seg-sub">con textura</span></button>
+          </div>
+        </div>
+
+        <label class="switch-row">
+          <span class="txt"><b>2ª capa</b><small>Pelo, chaqueta y mangas de la skin.</small></span>
+          <input type="checkbox" id="optJacket" checked aria-label="Segunda capa">
+        </label>
+        <button type="button" class="btn-ghost btn-reset" id="resetSettingsBtn">Restablecer ajustes</button>
+      </section>
+
+      <section class="step" aria-labelledby="hDescargar">
+        <h2 id="hDescargar"><span class="step-n">3</span> Descargar</h2>
+        <dl class="summary">
+          <div><dt>Tamaño</dt><dd id="sumDims">—</dd></div>
+        </dl>
+        <p class="field-hint">Hueca por dentro · el frente mira al sur (+Z)</p>
+        <button type="button" class="btn-primary" id="dlLitematic" title="Holograma guía para construirla en tu survival">Descargar .litematic</button>
+        <div class="dl-secondary">
+          <button type="button" id="dlBbmodel" title="Cada bloque como cubo editable">Blockbench<span>.bbmodel</span></button>
+          <button type="button" id="dlObj" title="Malla voxel con colores; bajan dos archivos que van juntos">OBJ<span>.obj + .mtl</span></button>
+        </div>
+        <details class="materials" id="materialsBox">
+          <summary><span>Materiales</span><span class="mat-count" id="matCount"></span></summary>
+          <div class="mat-tools">
+            <button type="button" class="btn-ghost" id="copyMats">Copiar lista</button>
+          </div>
+          <div class="mats" id="mats"></div>
+        </details>
+      </section>
+    </div>
+  </div>
+
+</main>
+
+<div class="mobile-bar">
+  <div class="mobile-bar-info">
+    <b id="mobileDims">—</b>
+  </div>
+  <button type="button" class="btn-primary" id="dlLitematicMobile">Descargar .litematic</button>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+/* ============================================================
+   Chibi 3D
+   Una skin -> estatua chibi voxel (cabezón tipo Minecraft Live)
+   exportable a Litematica, Blockbench y OBJ.
+   ============================================================ */
+var $ = function(id){ return document.getElementById(id); };
+
+/* ---------------- estado ---------------- */
+var state = {
+  skinData: null,        // Uint8ClampedArray 64x64 RGBA
+  skinName: "steve",
+  slim: false,           // brazos de 3 efectivos (según modo y detección)
+  armsMode: "auto",      // auto | classic | slim
+  detectedSlim: null,    // true/false si la fuente lo sabe; null si no
+  oldSkin: false,        // skin 64x32, autodetectada por dimensiones
+  skinSource: "ejemplo", // ejemplo | nombre | archivo
+  skinLabel: "Steve",
+  palette: "plana",
+  relief: "suave",       // none | suave
+  bounds: { x:18, y:24, z:13 },
+  reliefVoxels: 0,
+  voxels: [],            // {x,y,z,r,g,b,block,relief}
+  materials: [],         // {block,count}
+  yaw: -0.56, pitch: 0.42, zoom: 1, spinning: false
+};
+var HOME = { yaw: -0.56, pitch: 0.42, zoom: 1 };
+
+function toast(msg){
+  var t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast._h); toast._h = setTimeout(function(){ t.classList.remove("show"); }, 3200);
+}
+/* Errores en el sitio donde ocurren: nombre o archivo. */
+function showMsg(which, msg){
+  var el = $(which === "name" ? "nameMsg" : "fileMsg");
+  el.textContent = msg; el.hidden = false;
+  if (which === "name") $("userInput").setAttribute("aria-invalid", "true");
+}
+function clearMsg(which){
+  var el = $(which === "name" ? "nameMsg" : "fileMsg");
+  el.textContent = ""; el.hidden = true;
+  if (which === "name") $("userInput").removeAttribute("aria-invalid");
+}
+/* Chip de estado: qué skin está cargada y con qué modelo. */
+function updateSkinChip(){
+  $("skinChipName").textContent = state.skinLabel;
+  var meta = [];
+  if (state.detectedSlim === true) meta.push("Brazos slim");
+  else if (state.detectedSlim === false) meta.push("Brazos clásicos");
+  else meta.push("Brazos sin detectar");
+  if (state.oldSkin) meta.push("Skin 64×32");
+  $("skinChipMeta").textContent = meta.join(" · ");
+  var badge = $("stageBadge");
+  badge.textContent = state.skinLabel;
+  badge.hidden = false;
+}
+/* Descargas: bloqueadas mientras carga una skin y tras cada clic,
+   para que un doble clic no baje el archivo dos veces. */
+var downloadsLocked = false;
+function setDownloadsEnabled(enabled){
+  var off = !enabled || downloadsLocked || !state.voxels.length;
+  ["dlLitematic", "dlLitematicMobile", "dlBbmodel", "dlObj"].forEach(function(id){
+    $(id).disabled = off;
+  });
+}
+function lockDownloads(){
+  downloadsLocked = true;
+  setDownloadsEnabled(false);
+  clearTimeout(lockDownloads._h);
+  lockDownloads._h = setTimeout(function(){
+    downloadsLocked = false;
+    setDownloadsEnabled(!loadingUser);
+  }, 900);
+}
+function download(blob, filename){
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+}
+function baseName(){
+  var n = (state.skinName || "steve").replace(/\.[^.]+$/, "").replace(/[\\/:*?"<>|]+/g, "").trim() || "skin";
+  return "chibi-" + n;
+}
+
+/* ============================================================
+   1) Paleta de bloques construibles + color más cercano (Lab)
+   ============================================================ */
+function B(id, name, hex, group){ return { id:"minecraft:" + id, name:name, hex:hex, group:group }; }
+var COLOR_NAMES = [
+  ["white","Blanco","blanca"],["orange","Naranja","naranja"],["magenta","Magenta","magenta"],["light_blue","Celeste","celeste"],
+  ["yellow","Amarillo","amarilla"],["lime","Lima","lima"],["pink","Rosa","rosa"],["gray","Gris","gris"],
+  ["light_gray","Gris claro","gris claro"],["cyan","Cian","cian"],["purple","Morado","morada"],["blue","Azul","azul"],
+  ["brown","Marrón","marrón"],["green","Verde","verde"],["red","Rojo","roja"],["black","Negro","negra"]
+];
+var CONCRETE_HEX = ["#CFD5D6","#E06101","#A9309F","#2389C6","#F0AF15","#5EA818","#D5658F","#36393D","#7D7D73","#157788","#64209C","#2C2E8F","#603B1F","#495B24","#8E2020","#080A0F"];
+var TERRACOTTA_HEX = ["#D1B1A1","#A15325","#95576C","#706C8A","#BA8524","#677535","#A14E4E","#392A23","#876A61","#565B5B","#764556","#4A3B5B","#4D3323","#4C522A","#8F3D2E","#251610"];
+var WOOL_HEX = ["#E9ECEC","#F07613","#BD44B3","#3AAFD9","#F8C627","#70B919","#ED8DAC","#3E4447","#8E8E86","#158991","#792AAC","#35399D","#724728","#546D1B","#A12722","#141519"];
+var BLOCKS = [];
+COLOR_NAMES.forEach(function(c, i){ BLOCKS.push(B(c[0] + "_concrete", "Concreto " + c[1].toLowerCase(), CONCRETE_HEX[i], "concrete")); });
+BLOCKS.push(B("terracotta", "Terracota", "#985E43", "terracotta"));
+COLOR_NAMES.forEach(function(c, i){ BLOCKS.push(B(c[0] + "_terracotta", "Terracota " + c[2], TERRACOTTA_HEX[i], "terracotta")); });
+COLOR_NAMES.forEach(function(c, i){ BLOCKS.push(B(c[0] + "_wool", "Lana " + c[2], WOOL_HEX[i], "extra")); });
+[
+  ["quartz_block","Bloque de cuarzo","#ECE6DE"],["snow_block","Bloque de nieve","#F2FBFB"],
+  ["calcite","Calcita","#DFDCD6"],["smooth_stone","Piedra lisa","#9D9D9D"],
+  ["polished_andesite","Andesita pulida","#8A8D8F"],["polished_diorite","Diorita pulida","#C4C4C2"],
+  ["polished_granite","Granito pulido","#9A6A5A"],["obsidian","Obsidiana","#150E1F"],
+  ["coal_block","Bloque de carbón","#101010"],["packed_ice","Hielo compacto","#86AEEB"],
+  ["blue_ice","Hielo azul","#74A9FE"],["sponge","Esponja","#C2BA4F"],
+  ["red_mushroom_block","Bloque de champiñón rojo","#C02B26"],
+  ["brown_mushroom_block","Bloque de champiñón marrón","#97765A"],
+  ["mushroom_stem","Tallo de champiñón","#CBC5BA"],["dried_kelp_block","Bloque de algas secas","#333E1C"],
+  ["bone_block","Bloque de hueso","#E2DCC8"],["nether_bricks","Ladrillos del Nether","#2E151A"],
+  ["red_nether_bricks","Ladrillos rojos del Nether","#460709"],["prismarine_bricks","Ladrillos de prismarina","#63A99B"],
+  ["dark_prismarine","Prismarina oscura","#335C4E"],["purpur_block","Bloque de púrpura","#A97AA6"],
+  ["end_stone","Piedra del End","#DBDE9E"],["sandstone","Arenisca","#D8CFA3"],
+  ["red_sandstone","Arenisca roja","#B45F27"],["bricks","Ladrillos","#96685A"]
+].forEach(function(x){ BLOCKS.push(B(x[0], x[1], x[2], "extra")); });
+/* Paleta amplia survival: sólidos construibles y renovables razonables,
+   con tonos medios cálidos para que blanco y piel no salgan lavanda. */
+[
+  ["smooth_quartz","Cuarzo liso","#EFE9DF"],["quartz_pillar","Pilar de cuarzo","#E7DFD2"],
+  ["polished_deepslate","Deepslate pulida","#4A4A52"],["deepslate","Deepslate","#4D4D52"],
+  ["deepslate_bricks","Ladrillos de deepslate","#43434A"],["deepslate_tiles","Baldosas de deepslate","#3A3A41"],
+  ["smooth_basalt","Basalto liso","#77716C"],["basalt","Basalto","#5C5855"],
+  ["polished_blackstone","Blackstone pulida","#353037"],["blackstone","Blackstone","#2C252B"],
+  ["polished_blackstone_bricks","Ladrillos de blackstone pulida","#332E35"],
+  ["tuff","Toba","#6B6E63"],["granite","Granito","#8F6355"],["andesite","Andesita","#8D8D8D"],
+  ["diorite","Diorita","#C8C8C6"],["stone","Piedra","#7D7D7D"],["cobblestone","Adoquín","#7A7A7A"],
+  ["mossy_cobblestone","Adoquín musgoso","#6F7D5E"],["stone_bricks","Ladrillos de piedra","#7B7B7B"],
+  ["mossy_stone_bricks","Ladrillos de piedra musgosos","#717A63"],
+  ["copper_block","Bloque de cobre","#C06C4C"],["exposed_copper","Cobre expuesto","#9C7A63"],
+  ["weathered_copper","Cobre desgastado","#5F8F74"],["oxidized_copper","Cobre oxidado","#4FA38A"],
+  ["cut_copper","Cobre cortado","#BE6A4B"],["exposed_cut_copper","Cobre cortado expuesto","#9E7C64"],
+  ["weathered_cut_copper","Cobre cortado desgastado","#6A9479"],["oxidized_cut_copper","Cobre cortado oxidado","#52A48B"],
+  ["prismarine","Prismarina","#5F9C97"],["purpur_pillar","Pilar de púrpura","#A97AA6"],
+  ["end_stone_bricks","Ladrillos de piedra del End","#DBDE9E"],
+  ["smooth_sandstone","Arenisca lisa","#DCD2A8"],["cut_sandstone","Arenisca cortada","#D8CFA3"],
+  ["smooth_red_sandstone","Arenisca roja lisa","#BC6A35"],["cut_red_sandstone","Arenisca roja cortada","#B45F27"],
+  ["stripped_oak_log","Tronco de roble pelado","#B39D6E"],["stripped_spruce_log","Tronco de abeto pelado","#74552F"],
+  ["stripped_birch_log","Tronco de abedul pelado","#D6CDB4"],["stripped_jungle_log","Tronco de jungla pelado","#AB8552"],
+  ["stripped_acacia_log","Tronco de acacia pelado","#BA603A"],["stripped_dark_oak_log","Tronco de roble oscuro pelado","#644A2A"],
+  ["stripped_mangrove_log","Tronco de mangle pelado","#7C3E33"],["stripped_cherry_log","Tronco de cerezo pelado","#DFC0B0"],
+  ["stripped_bamboo_block","Bloque de bambú pelado","#C7AF62"],
+  ["stripped_crimson_stem","Tallo carmesí pelado","#7E3E4C"],["stripped_warped_stem","Tallo distorsionado pelado","#35766D"],
+  ["oak_planks","Tablones de roble","#A98850"],["spruce_planks","Tablones de abeto","#6E5230"],
+  ["birch_planks","Tablones de abedul","#C9B78F"],["jungle_planks","Tablones de jungla","#A67C4E"],
+  ["acacia_planks","Tablones de acacia","#B85F36"],["dark_oak_planks","Tablones de roble oscuro","#5A4226"],
+  ["mangrove_planks","Tablones de mangle","#7E3830"],["cherry_planks","Tablones de cerezo","#E2B3B0"],
+  ["bamboo_planks","Tablones de bambú","#C8AD63"],["crimson_planks","Tablones carmesíes","#833C52"],
+  ["warped_planks","Tablones distorsionados","#2F7A72"],
+  ["nether_wart_block","Bloque de verruga del Nether","#761C1C"],["warped_wart_block","Bloque de verruga distorsionada","#177E73"],
+  ["shroomlight","Luz de champiñón","#E59A4E"],
+  ["pearlescent_froglight","Frogluz perlada","#E6DCC8"],["verdant_froglight","Frogluz verdosa","#D8DCC0"],
+  ["ochre_froglight","Frogluz ocre","#DCC79A"],
+  ["clay","Arcilla","#9FA6B3"],["coarse_dirt","Tierra gruesa","#79553A"],["dirt","Tierra","#866043"],
+  ["rooted_dirt","Tierra enraizada","#8A6A4A"],["mud","Barro","#403B3C"],
+  ["packed_mud","Barro compacto","#8A6F52"],["mud_bricks","Ladrillos de barro","#8F7355"],
+  ["moss_block","Bloque de musgo","#5A7A2E"],["soul_sand","Arena de almas","#5A4638"],
+  ["soul_soil","Tierra de almas","#4E3A30"],["magma_block","Bloque de magma","#B84A1E"],
+  ["glowstone","Piedra luminosa","#D8A860"],["sea_lantern","Linterna marina","#C8D8D0"],
+  ["amethyst_block","Bloque de amatista","#9678C4"],["lapis_block","Bloque de lapislázuli","#26489C"],
+  ["honeycomb_block","Bloque de panal","#E8A81E"],["hay_block","Bloque de heno","#C8A83A"],
+  ["wet_sponge","Esponja mojada","#B8B05A"],["crying_obsidian","Obsidiana llorona","#2A1A3E"]
+].forEach(function(x){ BLOCKS.push(B(x[0], x[1], x[2], "amplia")); });
+/* Solo en "Todo": minerales caros, fuera de la paleta por defecto. */
+[
+  ["iron_block","Bloque de hierro","#D8D8D8"],["gold_block","Bloque de oro","#F6D24A"],
+  ["diamond_block","Bloque de diamante","#62E6DE"],["emerald_block","Bloque de esmeralda","#42D65C"],
+  ["redstone_block","Bloque de redstone","#C81E1E"],["netherite_block","Bloque de netherita","#443A3E"],
+  ["raw_iron_block","Bloque de hierro en bruto","#D8AF93"],["raw_gold_block","Bloque de oro en bruto","#DBA93E"],
+  ["raw_copper_block","Bloque de cobre en bruto","#A86A4E"],["lodestone","Magnetita","#6E6E76"]
+].forEach(function(x){ BLOCKS.push(B(x[0], x[1], x[2], "expensive")); });
+/* A qué paletas pertenece cada bloque y qué tan ruidosa es su textura
+   (penalización pequeña al emparejar: caras y piel piden superficies lisas). */
+var NOISE2 = { cobblestone:1, mossy_cobblestone:1, moss_block:1, magma_block:1, glowstone:1,
+               rooted_dirt:1, sponge:1, wet_sponge:1, dried_kelp_block:1,
+               pearlescent_froglight:1 };
+var NOISE1 = { granite:1, andesite:1, diorite:1, stone:1, deepslate:1, basalt:1, blackstone:1,
+               tuff:1, coarse_dirt:1, dirt:1, mud:1, soul_sand:1, soul_soil:1, prismarine:1,
+               amethyst_block:1, lapis_block:1, honeycomb_block:1, hay_block:1, shroomlight:1,
+               crying_obsidian:1, nether_wart_block:1, warped_wart_block:1, coal_block:1,
+               sandstone:1, red_sandstone:1, end_stone:1, sea_lantern:1, lodestone:1,
+               red_mushroom_block:1, brown_mushroom_block:1, mushroom_stem:1,
+               calcite:1, packed_ice:1 };
+/* Plana bonita: solo superficies mate y lisas de verdad. Nada con
+   patrón direccional ni moteado fuerte (deepslate, pilares, ladrillos,
+   tablones, troncos, prismarina, piedra rugosa, cobre cortado...).
+   Fuera también hielo compacto/azul, frogluces y calcita: en el juego
+   se ven mucho más saturados y con vetas de lo que sugiere su color
+   promedio (un pelo lila grisáceo salía azul hielo y los blancos,
+   frogluz moteada). Quedan en "Amplia" para quien los quiera.
+   La arcilla vuelve: es el gris azulado apagado que mejor respeta
+   los lilas/grisáceos claros sin inventar saturación. */
+var PLANA_EXTRA = { smooth_quartz:1, snow_block:1, mushroom_stem:1, smooth_stone:1,
+                    clay:1 };
+BLOCKS.forEach(function(bk){
+  var id0 = bk.id.replace("minecraft:", "");
+  var plana = bk.group === "concrete" || bk.group === "terracotta" ||
+              /_wool$/.test(id0) || PLANA_EXTRA[id0];
+  bk.sets = bk.group === "concrete" ? ["plana", "concrete", "concreteTerracotta", "amplia", "all"]
+    : bk.group === "terracotta" ? ["plana", "concreteTerracotta", "amplia", "all"]
+    : bk.group === "expensive" ? ["all"]
+    : plana ? ["plana", "amplia", "all"]
+    : ["amplia", "all"];
+  var id = id0;
+  /* la frogluz penaliza extra: es cara de farmear y no debe comerse
+     la piel que el cuarzo liso resuelve casi igual */
+  bk.noise = id === "pearlescent_froglight" ? 3
+    : NOISE2[id] ? 2
+    : (NOISE1[id] || /_wool$|_planks$|^stripped_|_bricks$|_tiles$|_pillar$|^cut_/.test(id)) ? 1 : 0;
+});
+
+function hexRgb(hex){
+  return [parseInt(hex.slice(1,3),16), parseInt(hex.slice(3,5),16), parseInt(hex.slice(5,7),16)];
+}
+function rgbToLab(r, g, b){
+  function lin(c){ c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+  r = lin(r); g = lin(g); b = lin(b);
+  var x = (r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047;
+  var y = (r * 0.2126 + g * 0.7152 + b * 0.0722) / 1.0;
+  var z = (r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883;
+  function f(t){ return t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116; }
+  x = f(x); y = f(y); z = f(z);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+BLOCKS.forEach(function(bk){
+  var c = hexRgb(bk.hex); bk.rgb = c; bk.lab = rgbToLab(c[0], c[1], c[2]);
+  bk.chroma = Math.hypot(bk.lab[1], bk.lab[2]);
+  bk.hue = Math.atan2(bk.lab[2], bk.lab[1]);
+});
+function paletteBlocks(){
+  return BLOCKS.filter(function(b){ return b.sets.indexOf(state.palette) >= 0; });
+}
+var matchCache = {};
+function nearestBlock(r, g, b){
+  var key = state.palette + "|" + r + "," + g + "," + b;
+  if (matchCache[key]) return matchCache[key];
+  var lab = rgbToLab(r, g, b), best = null, bestD = Infinity;
+  var chroma = Math.hypot(lab[1], lab[2]), hue = Math.atan2(lab[2], lab[1]);
+  paletteBlocks().forEach(function(bk){
+    var dl = lab[0] - bk.lab[0], da = lab[1] - bk.lab[1], db = lab[2] - bk.lab[2];
+    /* el tono manda un poco más que el brillo: si no, los pasteles
+       (pelo lila) caen en grises apagados de brillo parecido */
+    var d = dl*dl + 1.35 * (da*da + db*db) + (bk.noise || 0) * 20;
+    /* fidelidad de tono: subir la saturación respecto a la skin se
+       penaliza fuerte (un lila grisáceo no debe salir azul saturado);
+       bajarla un poco es preferible a inventar color que no había */
+    var excess = bk.chroma - chroma - 6;
+    if (excess > 0) d += 5 * excess * excess;
+    /* y cambiar de matiz también cuesta, en proporción a cuánto
+       color hay en juego (en grises casi neutros el matiz no manda) */
+    if (chroma > 10 && bk.chroma > 10){
+      var dh = Math.abs((hue - bk.hue + Math.PI) % (2 * Math.PI) - Math.PI);
+      var arc = dh * Math.min(chroma, bk.chroma);
+      d += 0.6 * arc * arc;
+    }
+    if (d < bestD){ bestD = d; best = bk; }
+  });
+  matchCache[key] = best;
+  return best;
+}
+
+/* ============================================================
+   2) Voxelización
+   Coordenadas Minecraft: x este, y arriba, z sur (frente = sur).
+   Prioridad en aristas: frente/espalda > este/oeste > arriba/abajo.
+   ============================================================ */
+function reliefDepth(){
+  return state.relief === "none" ? 0 : 1; /* la 2ª capa sobresale 1 bloque */
+}
+/* Suaviza una máscara de relieve (w×h): elimina salientes aislados,
+   rellena huecos de un píxel y descarta islitas de 1. Así el relieve
+   sigue zonas grandes (pelo/gorro/chaqueta) y no píxeles sueltos. */
+function smoothMask(mask, w, h){
+  var m = Uint8Array.from(mask), x, y, i;
+  function at(xx, yy){ return (xx < 0 || yy < 0 || xx >= w || yy >= h) ? 0 : m[yy * w + xx]; }
+  var filled = Uint8Array.from(m);
+  for (y = 0; y < h; y++) for (x = 0; x < w; x++){
+    if (!m[y * w + x] && at(x-1,y) + at(x+1,y) + at(x,y-1) + at(x,y+1) >= 3) filled[y * w + x] = 1;
+  }
+  m = filled;
+  var seen = new Uint8Array(w * h), out = new Uint8Array(w * h);
+  for (i = 0; i < w * h; i++){
+    if (!m[i] || seen[i]) continue;
+    var stack = [i], comp = []; seen[i] = 1;
+    while (stack.length){
+      var p = stack.pop(); comp.push(p);
+      var px = p % w, py = (p / w) | 0;
+      [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(d){
+        var nx = px + d[0], ny = py + d[1];
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) return;
+        var q = ny * w + nx;
+        if (m[q] && !seen[q]){ seen[q] = 1; stack.push(q); }
+      });
+    }
+    if (comp.length >= 2) comp.forEach(function(p){ out[p] = 1; });
+  }
+  return out;
+}
+/* Asigna bloques con coherencia de color: cuantiza tonos cercanos de
+   la skin y funde bloques rarísimos (1-3 voxeles) en el bloque común
+   más parecido, para no pedir materiales sueltos sin sentido. */
+function finalizeVoxels(voxels, reliefCount){
+  var min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  voxels.forEach(function(v){
+    min[0] = Math.min(min[0], v.x); max[0] = Math.max(max[0], v.x);
+    min[1] = Math.min(min[1], v.y); max[1] = Math.max(max[1], v.y);
+    min[2] = Math.min(min[2], v.z); max[2] = Math.max(max[2], v.z);
+  });
+  voxels.forEach(function(v){
+    v.x -= min[0]; v.y -= min[1]; v.z -= min[2];
+    function q(c){ return Math.min(255, Math.round(c / 4) * 4); }
+    v.block = nearestBlock(q(v.r), q(v.g), q(v.b));
+  });
+  var counts = {};
+  voxels.forEach(function(v){ counts[v.block.id] = (counts[v.block.id] || 0) + 1; });
+  var common = BLOCKS.filter(function(b){ return counts[b.id] >= 3; });
+  if (common.length){
+    voxels.forEach(function(v){
+      if (counts[v.block.id] >= 3) return;
+      var best = null, bestD = Infinity;
+      common.forEach(function(b){
+        var dl = v.block.lab[0] - b.lab[0], da = v.block.lab[1] - b.lab[1], db = v.block.lab[2] - b.lab[2];
+        var d = dl*dl + da*da + db*db;
+        if (d < bestD){ bestD = d; best = b; }
+      });
+      if (best && bestD < 300) v.block = best; /* rasgos muy distintos (ojos, oro) se quedan */
+    });
+  }
+  var byBlock = {};
+  voxels.forEach(function(v){ byBlock[v.block.id] = (byBlock[v.block.id] || 0) + 1; });
+  var materials = Object.keys(byBlock).map(function(id){
+    return { block: BLOCKS.filter(function(b){ return b.id === id; })[0], count: byBlock[id] };
+  }).sort(function(a, b){ return b.count - a.count; });
+  return {
+    voxels: voxels, materials: materials, reliefVoxels: reliefCount,
+    bounds: { x: max[0] - min[0] + 1, y: max[1] - min[1] + 1, z: max[2] - min[2] + 1 }
+  };
+}
+/* ============================================================
+   3) Estatua chibi MC Live: cabezón, torso y extremidades cortas,
+   muestreado de las partes reales de la skin (frente, espalda,
+   lados, arriba y abajo de cada caja del atlas).
+   Tamaño pensado para repetir por suscriptor: ~20 de ancho,
+   ~23-24 de alto, ~12-14 de fondo, cada parte hueca.
+   ============================================================ */
+/* Mapa de un eje de la skin (src píxeles) a celdas voxel (dst):
+   - al ampliar en horizontal, anchos de columna simétricos (pares
+     desde el centro), para que ambos ojos queden iguales: cabeza
+     8→14 da [1,2,2,2,2,2,2,1], no el reparto torcido del centro
+     de celda, que dejaba un ojo de 2 y otro de 1.
+   - al ampliar en vertical, las filas extra van en filas pares:
+     cabeza 8→12 da alturas [2,1,2,1,2,1,2,1] y la fila de los
+     ojos (6) queda de 2, no una rendija de 1.
+   - al reducir, se incluyen la primera y la última fila/columna
+     (cuello, dobladillo, zapatos) repartiendo el resto. */
+var axisMapCache = {};
+function axisMap(srcN, dstN, mode){
+  var key = srcN + ">" + dstN + mode;
+  if (axisMapCache[key]) return axisMapCache[key];
+  var map = [], i;
+  if (dstN >= srcN){
+    var widths = [], base = Math.floor(dstN / srcN), rem = dstN - base * srcN;
+    for (i = 0; i < srcN; i++) widths.push(base);
+    if (mode === "sym" && rem % 2 === 0){
+      var pairs = rem / 2;
+      for (i = 0; i < pairs; i++){
+        var lo = Math.floor(srcN / 2) - 1 - i, hi = Math.ceil(srcN / 2) + i;
+        if (lo >= 0){ widths[lo]++; widths[hi]++; }
+      }
+    } else if (mode === "vert"){
+      for (i = 0; i < rem; i++) widths[(i * 2) % srcN]++;
+    } else {
+      for (i = 0; i < rem; i++) widths[Math.floor((i + 0.5) * srcN / rem)]++;
+    }
+    widths.forEach(function(w, idx){ for (var k = 0; k < w; k++) map.push(idx); });
+  } else {
+    for (i = 0; i < dstN; i++) map.push(Math.round(i * (srcN - 1) / Math.max(1, dstN - 1)));
+  }
+  axisMapCache[key] = map;
+  return map;
+}
+function buildChibiVoxels(){
+  var D = reliefDepth();
+  var old = state.oldSkin;
+  var useOverlay = $("optJacket").checked;
+  var data = state.skinData;
+  function skinPx(x, y){
+    var i = (y * 64 + x) * 4;
+    return [data[i], data[i+1], data[i+2], data[i+3]];
+  }
+  function R(x, y, w, h){ return [x, y, w, h]; }
+  function shift(rect, dx, dy){ return rect ? [rect[0] + dx, rect[1] + dy, rect[2], rect[3]] : null; }
+  function partFaces(base, overDx, overDy){
+    var faces = {};
+    Object.keys(base).forEach(function(f){
+      faces[f] = { base: base[f], over: (overDx === null ? null : shift(base[f], overDx, overDy)) };
+    });
+    return faces;
+  }
+  var headBase = { front:R(8,8,8,8), back:R(24,8,8,8), east:R(16,8,8,8), west:R(0,8,8,8), top:R(8,0,8,8), bottom:R(16,0,8,8) };
+  var torsoBase = { front:R(20,20,8,12), back:R(32,20,8,12), east:R(28,20,4,12), west:R(16,20,4,12), top:R(20,16,8,4), bottom:R(28,16,8,4) };
+  var slim = state.slim && !old;
+  var rArmBase = slim
+    ? { front:R(44,20,3,12), back:R(51,20,3,12), east:R(47,20,4,12), west:R(40,20,4,12), top:R(44,16,3,4), bottom:R(47,16,3,4) }
+    : { front:R(44,20,4,12), back:R(52,20,4,12), east:R(48,20,4,12), west:R(40,20,4,12), top:R(44,16,4,4), bottom:R(48,16,4,4) };
+  var lArmBase = slim
+    ? { front:R(36,52,3,12), back:R(43,52,3,12), east:R(39,52,4,12), west:R(32,52,4,12), top:R(36,48,3,4), bottom:R(39,48,3,4) }
+    : { front:R(36,52,4,12), back:R(44,52,4,12), east:R(40,52,4,12), west:R(32,52,4,12), top:R(36,48,4,4), bottom:R(40,48,4,4) };
+  var rLegBase = { front:R(4,20,4,12), back:R(12,20,4,12), east:R(8,20,4,12), west:R(0,20,4,12), top:R(4,16,4,4), bottom:R(8,16,4,4) };
+  var lLegBase = { front:R(20,52,4,12), back:R(28,52,4,12), east:R(24,52,4,12), west:R(16,52,4,12), top:R(20,48,4,4), bottom:R(24,48,4,4) };
+  /* segunda capa: cabeza +32x; torso/brazo/pierna derechos +16y;
+     brazo izquierdo overlay en (48,48) = +16x; pierna izquierda en (0,48) = -16x.
+     En skins 64x32 no hay segunda capa salvo la cabeza y el lado
+     izquierdo se espeja del derecho. */
+  /* con la 2ª capa apagada, ninguna parte la muestrea (pelo incluido) */
+  function ov(dx, dy){ return useOverlay ? [dx, dy] : null; }
+  function pf(base, o){ return o ? partFaces(base, o[0], o[1]) : partFaces(base, null); }
+  var parts = [
+    { name:"legR", x:5,  y:0,  z:5, w:4,  h:5,  d:4,  faces: pf(rLegBase, old ? null : ov(0, 16)) },
+    { name:"legL", x:11, y:0,  z:5, w:4,  h:5,  d:4,  mirror: old,
+      faces: old ? partFaces(rLegBase, null) : pf(lLegBase, ov(-16, 0)) },
+    { name:"torso", x:5, y:5,  z:4, w:10, h:6,  d:6,  faces: pf(torsoBase, old ? null : ov(0, 16)) },
+    /* brazos pegados al torso (x 5..14): hueco 0, sin solapar;
+       fondo 4 (como el brazo real) para que no se vean mazacotes */
+    { name:"armR", x:slim ? 2 : 1,  y:4,  z:5, w:slim ? 3 : 4,  h:7,  d:4,  faces: pf(rArmBase, old ? null : ov(0, 16)) },
+    { name:"armL", x:15, y:4,  z:5, w:slim ? 3 : 4,  h:7,  d:4,  mirror: old,
+      faces: old ? partFaces(rArmBase, null) : pf(lArmBase, ov(16, 0)) },
+    { name:"head", x:3,  y:11, z:1, w:14, h:12, d:12, faces: pf(headBase, ov(32, 0)) }
+  ];
+  /* color compuesto base+segunda capa muestreado en (u,v) 0..1 de una cara;
+     si es transparente, cae al color medio opaco de esa cara */
+  function faceAvg(face){
+    if (face._avg) return face._avg;
+    var r = face.base, sum = [0,0,0], n = 0;
+    for (var y = 0; y < r[3]; y++) for (var x = 0; x < r[2]; x++){
+      var p = skinPx(r[0] + x, r[1] + y);
+      if (p[3] >= 200){ sum[0] += p[0]; sum[1] += p[1]; sum[2] += p[2]; n++; }
+    }
+    face._avg = n ? [sum[0]/n, sum[1]/n, sum[2]/n] : [128,128,128];
+    return face._avg;
+  }
+  /* muestrea la celda (u,v) de una cara de fw×fh celdas con el mapa
+     de ejes simétrico; en techos/suelas el eje v es fondo, no altura */
+  function sample(face, faceId, u, v, fw, fh, mirror){
+    if (mirror) u = fw - 1 - u;
+    var flat = faceId === "top" || faceId === "bottom";
+    var sxIdx = axisMap(face.base[2], fw, "sym")[u];
+    var syIdx = axisMap(face.base[3], fh, flat ? "sym" : "vert")[v];
+    function pick(rect){
+      return skinPx(rect[0] + sxIdx, rect[1] + syIdx);
+    }
+    var base = pick(face.base);
+    var over = face.over ? pick(face.over) : [0,0,0,0];
+    var ba = base[3] / 255, oa = over[3] / 255, a = oa + ba * (1 - oa);
+    var rgb, avg = faceAvg(face);
+    if (a <= 0.05) rgb = avg;
+    else {
+      rgb = [0,1,2].map(function(k){
+        return (over[k] * oa + base[k] * ba * (1 - oa)) / a;
+      });
+      if (a < 0.8) rgb = rgb.map(function(c, k){ return c * a + avg[k] * (1 - a); });
+    }
+    return { rgb: rgb, over: over[3] >= 128 };
+  }
+  var map = {}, reliefCount = 0;
+  function put(x, y, z, rgb, isRelief){
+    var key = x + "," + y + "," + z;
+    if (map[key]) return;
+    map[key] = { x:x, y:y, z:z, r:rgb[0], g:rgb[1], b:rgb[2], relief: !!isRelief };
+    if (isRelief) reliefCount++;
+  }
+  /* posición y (u,v) de una celda de cara de una caja */
+  function faceCell(part, faceId, u, v, fw, fh){
+    var x, y, z;
+    if (faceId === "front"){ x = part.x + u; y = part.y + part.h - 1 - v; z = part.z + part.d - 1; }
+    else if (faceId === "back"){ x = part.x + part.w - 1 - u; y = part.y + part.h - 1 - v; z = part.z; }
+    else if (faceId === "east"){ x = part.x + part.w - 1; y = part.y + part.h - 1 - v; z = part.z + part.d - 1 - u; }
+    else if (faceId === "west"){ x = part.x; y = part.y + part.h - 1 - v; z = part.z + u; }
+    else if (faceId === "top"){ x = part.x + u; y = part.y + part.h - 1; z = part.z + v; }
+    else { x = part.x + u; y = part.y; z = part.z + part.d - 1 - v; }
+    return { x:x, y:y, z:z, u:u, v:v };
+  }
+  function faceDims(part, faceId){
+    if (faceId === "front" || faceId === "back") return [part.w, part.h];
+    if (faceId === "east" || faceId === "west") return [part.d, part.h];
+    return [part.w, part.d];
+  }
+  var FACE_ORDER = ["front", "back", "east", "west", "top", "bottom"];
+  var NORMALS = { front:[0,0,1], back:[0,0,-1], east:[1,0,0], west:[-1,0,0], top:[0,1,0], bottom:[0,-1,0] };
+  /* cáscara hueca de cada parte; en aristas manda frente/espalda > lados > arriba/abajo */
+  parts.forEach(function(part){
+    for (var y = part.y; y < part.y + part.h; y++)
+    for (var z = part.z; z < part.z + part.d; z++)
+    for (var x = part.x; x < part.x + part.w; x++){
+      var onX = x === part.x || x === part.x + part.w - 1;
+      var onY = y === part.y || y === part.y + part.h - 1;
+      var onZ = z === part.z || z === part.z + part.d - 1;
+      if (!onX && !onY && !onZ) continue;
+      var faceId = z === part.z + part.d - 1 ? "front" : z === part.z ? "back"
+        : x === part.x + part.w - 1 ? "east" : x === part.x ? "west"
+        : y === part.y + part.h - 1 ? "top" : "bottom";
+      var dims = faceDims(part, faceId), u, v;
+      if (faceId === "front"){ u = x - part.x; v = part.y + part.h - 1 - y; }
+      else if (faceId === "back"){ u = part.x + part.w - 1 - x; v = part.y + part.h - 1 - y; }
+      else if (faceId === "east"){ u = part.z + part.d - 1 - z; v = part.y + part.h - 1 - y; }
+      else if (faceId === "west"){ u = z - part.z; v = part.y + part.h - 1 - y; }
+      else if (faceId === "top"){ u = x - part.x; v = z - part.z; }
+      else { u = x - part.x; v = part.z + part.d - 1 - z; }
+      var s = sample(part.faces[faceId], faceId, u, v, dims[0], dims[1], part.mirror);
+      put(x, y, z, s.rgb, false);
+    }
+  });
+  /* relieve +1 selectivo de la segunda capa, suavizado por cara;
+     sin relieve en suelas ni en techos tapados por la cabeza.
+     Cara protegida: el frente de la cabeza va plano (el pelo
+     frontal no sobresale y no tapa los ojos por volumen); el
+     relieve del pelo queda arriba, a los lados y atrás.
+     En slim la manga va plana, sin relieve que la engorde. */
+  if (D > 0){
+    parts.forEach(function(part){
+      if (slim && part.name.indexOf("arm") === 0) return;
+      FACE_ORDER.forEach(function(faceId){
+        if (faceId === "bottom") return;
+        if (part.name === "head" && faceId === "front") return;
+        if (faceId === "top" && part.name !== "head" && part.name.indexOf("arm") !== 0) return;
+        var dims = faceDims(part, faceId), fw = dims[0], fh = dims[1];
+        var raw = new Uint8Array(fw * fh), cells = [];
+        for (var v = 0; v < fh; v++) for (var u = 0; u < fw; u++){
+          var cell = faceCell(part, faceId, u, v, fw, fh);
+          var s = sample(part.faces[faceId], faceId, cell.u, cell.v, fw, fh, part.mirror);
+          cell.rgb = s.rgb; cells.push(cell);
+          raw[v * fw + u] = s.over ? 1 : 0;
+        }
+        var mask = smoothMask(raw, fw, fh), n = NORMALS[faceId];
+        cells.forEach(function(cell, i){
+          if (mask[i]) put(cell.x + n[0], cell.y + n[1], cell.z + n[2], cell.rgb, true);
+        });
+      });
+    });
+  }
+  var voxels = Object.keys(map).map(function(key){ return map[key]; });
+  return finalizeVoxels(voxels, reliefCount);
+}
+function buildVoxels(){
+  var chibi = buildChibiVoxels();
+  state.voxels = chibi.voxels;
+  state.materials = chibi.materials;
+  state.bounds = chibi.bounds;
+  state.reliefVoxels = chibi.reliefVoxels;
+}
+function stacksText(n){
+  var s = Math.floor(n / 64), r = n % 64;
+  if (!s) return r + " sueltos";
+  return s + (s === 1 ? " stack" : " stacks") + (r ? " + " + r : "");
+}
+function renderMaterials(){
+  var total = state.voxels.length;
+  var shulkers = Math.ceil(total / 1728);
+  var b = state.bounds;
+  var dims = b.x + "×" + b.y + "×" + b.z;
+  $("sumDims").textContent = dims + " · altura " + b.y;
+  $("mobileDims").textContent = "Chibi " + dims;
+  $("matCount").textContent = state.materials.length + " tipos · " + total.toLocaleString("es") + " bloques";
+  var html = state.materials.map(function(m){
+    return '<div class="mat"><span class="sw" style="background:' + m.block.hex + '"></span>' +
+      '<span class="nm"><b>' + m.block.name + '</b><small>' + m.block.id + '</small></span>' +
+      '<span class="ct">' + m.count.toLocaleString("es") + '</span>' +
+      '<span class="st">' + stacksText(m.count) + '</span></div>';
+  }).join("");
+  html += '<div class="mat total"><span></span><span class="nm"><b>Total · ' + dims +
+    '</b><small>' + shulkers + (shulkers === 1 ? " shulker" : " shulkers") + '</small></span>' +
+    '<span class="ct">' + total.toLocaleString("es") + '</span><span class="st">' + stacksText(total) + '</span></div>';
+  $("mats").innerHTML = html;
+  setDownloadsEnabled(!loadingUser);
+}
+
+/* ============================================================
+   4) Vista 3D de la estatua voxel: los bloques reales, con relieve
+   ============================================================ */
+function rotate(p, yaw, pitch){
+  var cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  var x1 = p[0] * cy + p[2] * sy;
+  var z1 = -p[0] * sy + p[2] * cy;
+  var y2 = p[1] * cp - z1 * sp;
+  var z2 = p[1] * sp + z1 * cp;
+  return [x1, y2, z2];
+}
+var STATUE_DIRS = [
+  { d:[0,0,1],  n:[0,0,1],  c:[[0,0,1],[1,0,1],[1,1,1],[0,1,1]] },
+  { d:[0,0,-1], n:[0,0,-1], c:[[1,0,0],[0,0,0],[0,1,0],[1,1,0]] },
+  { d:[1,0,0],  n:[1,0,0],  c:[[1,0,1],[1,0,0],[1,1,0],[1,1,1]] },
+  { d:[-1,0,0], n:[-1,0,0], c:[[0,0,0],[0,0,1],[0,1,1],[0,1,0]] },
+  { d:[0,1,0],  n:[0,1,0],  c:[[0,1,1],[1,1,1],[1,1,0],[0,1,0]] },
+  { d:[0,-1,0], n:[0,-1,0], c:[[0,0,0],[1,0,0],[1,0,1],[0,0,1]] }
+];
+function drawStatue(ctx, size, opts){
+  opts = opts || {};
+  ctx.clearRect(0, 0, size, size);
+  if (!state.voxels.length) return;
+  var yaw = state.yaw, pitch = state.pitch;
+  var b = state.bounds;
+  var maxDim = Math.max(b.x, b.y, b.z);
+  var unit = size * 0.58 * state.zoom / maxDim;
+  var cx = size / 2, cy = size / 2;
+  var light = [-0.35, 0.75, 0.65];
+  var ll = Math.hypot(light[0], light[1], light[2]);
+  light = light.map(function(v){ return v / ll; });
+  if (opts.shadow){
+    ctx.save();
+    ctx.fillStyle = "rgba(10,16,24,0.28)";
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + unit * maxDim * 0.62, unit * maxDim * 0.52, unit * maxDim * 0.12, 0, 0, Math.PI * 2);
+    ctx.filter = "blur(" + Math.max(4, size * 0.018) + "px)";
+    ctx.fill();
+    ctx.restore();
+  }
+  var set = {};
+  state.voxels.forEach(function(v){ set[v.x + "," + v.y + "," + v.z] = true; });
+  var quads = [];
+  state.voxels.forEach(function(v){
+    STATUE_DIRS.forEach(function(dir){
+      if (set[(v.x + dir.d[0]) + "," + (v.y + dir.d[1]) + "," + (v.z + dir.d[2])]) return;
+      var rn = rotate(dir.n, yaw, pitch);
+      if (rn[2] <= 0.001) return;
+      var shade = Math.min(1.07, 0.66 + 0.46 * Math.max(0, rn[0]*light[0] + rn[1]*light[1] + rn[2]*light[2]));
+      var rgb = v.block.rgb;
+      var pts = dir.c.map(function(c){
+        var p = [v.x + c[0] - b.x / 2, v.y + c[1] - b.y / 2, v.z + c[2] - b.z / 2];
+        var r = rotate(p, yaw, pitch);
+        return [cx + r[0] * unit, cy - r[1] * unit, r[2]];
+      });
+      quads.push({
+        pts: pts,
+        z: (pts[0][2] + pts[2][2]) / 2,
+        fill: "rgb(" + Math.min(255, rgb[0] * shade | 0) + "," +
+              Math.min(255, rgb[1] * shade | 0) + "," +
+              Math.min(255, rgb[2] * shade | 0) + ")"
+      });
+    });
+  });
+  quads.sort(function(a, b2){ return a.z - b2.z; });
+  quads.forEach(function(q){
+    var mx = (q.pts[0][0] + q.pts[2][0]) / 2, my = (q.pts[0][1] + q.pts[2][1]) / 2;
+    ctx.beginPath();
+    q.pts.forEach(function(p, idx){
+      var x = mx + (p[0] - mx) * 1.02, y = my + (p[1] - my) * 1.02;
+      if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.closePath();
+    ctx.fillStyle = q.fill;
+    ctx.fill();
+  });
+}
+var modelCanvas = $("model"), modelCtx = modelCanvas.getContext("2d");
+function renderStage(){
+  var rect = modelCanvas.getBoundingClientRect();
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  var size = Math.max(200, Math.round(rect.width * dpr));
+  if (modelCanvas.width !== size){ modelCanvas.width = size; modelCanvas.height = size; }
+  drawStatue(modelCtx, size, { shadow: $("stage").dataset.bg !== "transparent" });
+}
+/* interacción con el modelo */
+(function(){
+  var pointers = {}, lastPinch = 0;
+  modelCanvas.addEventListener("pointerdown", function(e){
+    modelCanvas.setPointerCapture(e.pointerId);
+    pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    modelCanvas.classList.add("dragging");
+  });
+  modelCanvas.addEventListener("pointermove", function(e){
+    var p = pointers[e.pointerId];
+    if (!p) return;
+    var ids = Object.keys(pointers);
+    if (ids.length === 2){
+      pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var a = pointers[ids[0]], b = pointers[ids[1]];
+      var d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (lastPinch) state.zoom = Math.min(1.7, Math.max(0.55, state.zoom * d / lastPinch));
+      lastPinch = d;
+    } else {
+      state.yaw += (e.clientX - p.x) * 0.011;
+      state.pitch = Math.min(1.45, Math.max(-1.45, state.pitch + (e.clientY - p.y) * 0.011));
+      pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    }
+    renderStage();
+  });
+  function end(e){
+    delete pointers[e.pointerId]; lastPinch = 0;
+    if (!Object.keys(pointers).length) modelCanvas.classList.remove("dragging");
+  }
+  modelCanvas.addEventListener("pointerup", end);
+  modelCanvas.addEventListener("pointercancel", end);
+  modelCanvas.addEventListener("wheel", function(e){
+    e.preventDefault();
+    state.zoom = Math.min(1.7, Math.max(0.55, state.zoom * (e.deltaY < 0 ? 1.08 : 0.93)));
+    renderStage();
+  }, { passive:false });
+  var raf = null, last = 0;
+  window.__setSpin = function(on){
+    state.spinning = on;
+    $("spinBtn").setAttribute("aria-pressed", on ? "true" : "false");
+    if (on && !raf){
+      last = performance.now();
+      var step = function(t){
+        if (!state.spinning){ raf = null; return; }
+        state.yaw += (t - last) * 0.00045; last = t;
+        renderStage();
+        raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+    }
+  };
+})();
+
+/* ============================================================
+   5) Exportación OBJ + MTL
+   ============================================================ */
+var DIRS = [
+  { id:"south", d:[0,0,1],  n:[0,0,1],  c:function(x,y,z){ return [[x,y,z+1],[x+1,y,z+1],[x+1,y+1,z+1],[x,y+1,z+1]]; } },
+  { id:"north", d:[0,0,-1], n:[0,0,-1], c:function(x,y,z){ return [[x+1,y,z],[x,y,z],[x,y+1,z],[x+1,y+1,z]]; } },
+  { id:"east",  d:[1,0,0],  n:[1,0,0],  c:function(x,y,z){ return [[x+1,y,z+1],[x+1,y,z],[x+1,y+1,z],[x+1,y+1,z+1]]; } },
+  { id:"west",  d:[-1,0,0], n:[-1,0,0], c:function(x,y,z){ return [[x,y,z],[x,y,z+1],[x,y+1,z+1],[x,y+1,z]]; } },
+  { id:"up",    d:[0,1,0],  n:[0,1,0],  c:function(x,y,z){ return [[x,y+1,z+1],[x+1,y+1,z+1],[x+1,y+1,z],[x,y+1,z]]; } },
+  { id:"down",  d:[0,-1,0], n:[0,-1,0], c:function(x,y,z){ return [[x,y,z],[x+1,y,z],[x+1,y,z+1],[x,y,z+1]]; } }
+];
+function voxelSet(){
+  var set = {};
+  state.voxels.forEach(function(v){ set[v.x + "," + v.y + "," + v.z] = v; });
+  return set;
+}
+function buildObj(){
+  var set = voxelSet(), name = baseName();
+  var verts = [], vertIndex = {}, facesByMat = {};
+  function vi(p, rgb){
+    var key = p.join(",") + "|" + rgb.join(",");
+    if (!vertIndex[key]){
+      verts.push("v " + p[0] + " " + p[1] + " " + p[2] + " " +
+        (rgb[0]/255).toFixed(4) + " " + (rgb[1]/255).toFixed(4) + " " + (rgb[2]/255).toFixed(4));
+      vertIndex[key] = verts.length;
+    }
+    return vertIndex[key];
+  }
+  state.voxels.forEach(function(v){
+    DIRS.forEach(function(dir, di){
+      var nx = v.x + dir.d[0], ny = v.y + dir.d[1], nz = v.z + dir.d[2];
+      if (set[nx + "," + ny + "," + nz]) return;
+      var idx = dir.c(v.x, v.y, v.z).map(function(p){ return vi(p, v.block.rgb); });
+      var mat = v.block.id.replace("minecraft:", "");
+      (facesByMat[mat] = facesByMat[mat] || []).push(
+        "f " + idx.map(function(i){ return i + "//" + (di + 1); }).join(" "));
+    });
+  });
+  var bb = state.bounds;
+  var obj = ["# Chibi 3D - estatua chibi " + bb.x + "x" + bb.y + "x" + bb.z +
+             " (hueca, relieve " + state.relief + "; 1 unidad = 1 bloque, frente = +Z sur)",
+             "mtllib " + name + ".mtl", "o " + name].concat(verts);
+  DIRS.forEach(function(dir){ obj.push("vn " + dir.n.join(" ")); });
+  Object.keys(facesByMat).sort().forEach(function(mat){
+    obj.push("usemtl " + mat);
+    obj.push.apply(obj, facesByMat[mat]);
+  });
+  var mtl = ["# Colores de bloque - Chibi 3D"];
+  state.materials.forEach(function(m){
+    var c = m.block.rgb;
+    mtl.push("newmtl " + m.block.id.replace("minecraft:", ""));
+    mtl.push("Kd " + (c[0]/255).toFixed(4) + " " + (c[1]/255).toFixed(4) + " " + (c[2]/255).toFixed(4));
+    mtl.push("Ka 0 0 0", "Ks 0 0 0", "d 1", "");
+  });
+  return { obj: obj.join("\n") + "\n", mtl: mtl.join("\n"), faces: Object.keys(facesByMat).reduce(function(s,k){ return s + facesByMat[k].length; }, 0) };
+}
+
+/* ============================================================
+   6) Exportación Blockbench .bbmodel
+   ============================================================ */
+function uuid(){
+  if (crypto.randomUUID) return crypto.randomUUID();
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function(ch){
+    var r = Math.random() * 16 | 0;
+    return (ch === "x" ? r : (r & 0x3 | 0x8)).toString(16);
+  });
+}
+function buildBbmodel(){
+  var mats = state.materials.map(function(m){ return m.block; });
+  var cols = 8, cell = 16, rows = Math.ceil(mats.length / cols);
+  var atlas = document.createElement("canvas");
+  atlas.width = cols * cell; atlas.height = rows * cell;
+  var actx = atlas.getContext("2d");
+  var uvByBlock = {};
+  mats.forEach(function(bk, i){
+    var cx = (i % cols) * cell, cy = Math.floor(i / cols) * cell;
+    actx.fillStyle = bk.hex; actx.fillRect(cx, cy, cell, cell);
+    uvByBlock[bk.id] = [cx, cy, cx + cell, cy + cell];
+  });
+  var elements = [], children = [];
+  state.voxels.forEach(function(v){
+    var id = uuid(); children.push(id);
+    var uv = uvByBlock[v.block.id];
+    var faces = {};
+    ["north","south","east","west","up","down"].forEach(function(dir){
+      faces[dir] = { uv: uv.slice(), texture: 0 };
+    });
+    elements.push({
+      name: v.block.id.replace("minecraft:", "") + " " + v.x + "," + v.y + "," + v.z,
+      box_uv: false, rescale: false, locked: false, render_order: "default",
+      allow_mirror_modeling: true, type: "cube",
+      from: [v.x, v.y, v.z], to: [v.x + 1, v.y + 1, v.z + 1],
+      autouv: 0, color: 0, origin: [v.x + 0.5, v.y + 0.5, v.z + 0.5],
+      faces: faces, uuid: id
+    });
+  });
+  var model = {
+    meta: { format_version: "4.10", model_format: "free", box_uv: false },
+    name: baseName(),
+    model_identifier: "",
+    parent: "",
+    ambientocclusion: false,
+    front_gui_light: false,
+    visible_box: [1, 1, 1],
+    variable_placeholders: "",
+    resolution: { width: atlas.width, height: atlas.height },
+    elements: elements,
+    outliner: [{
+      name: "chibi_" + state.bounds.x + "x" + state.bounds.y + "x" + state.bounds.z,
+      origin: [state.bounds.x / 2, 0, state.bounds.z / 2], rotation: [0, 0, 0], uuid: uuid(),
+      export: true, mirror_uv: false, isOpen: true, locked: false,
+      visibility: true, autouv: 0, selected: false, children: children
+    }],
+    textures: [{
+      path: "", name: "colores.png", folder: "", namespace: "", id: "0", group: "",
+      width: atlas.width, height: atlas.height,
+      uv_width: atlas.width, uv_height: atlas.height,
+      particle: false, render_mode: "default", render_sides: "auto",
+      frame_time: 1, frame_order_type: "loop", frame_order: "", frame_interpolate: false,
+      visible: true, internal: true, saved: true, uuid: uuid(), relative_path: "",
+      source: atlas.toDataURL("image/png"), layers_enabled: false
+    }]
+  };
+  return JSON.stringify(model);
+}
+
+/* ============================================================
+   7) Exportación Litematica .litematic (NBT + gzip)
+   Formato v7: Version/SubVersion, Metadata, Regions con
+   BlockStatePalette y BlockStates empaquetados en continuo
+   (los índices pueden cruzar de un long a otro), orden (y,z,x).
+   ============================================================ */
+function NbtWriter(){
+  this.bytes = [];
+  this.view = new DataView(new ArrayBuffer(8));
+}
+NbtWriter.prototype.u8 = function(v){ this.bytes.push(v & 255); };
+NbtWriter.prototype.i16 = function(v){ this.view.setInt16(0, v); this.u8(this.view.getUint8(0)); this.u8(this.view.getUint8(1)); };
+NbtWriter.prototype.i32 = function(v){
+  this.view.setInt32(0, v);
+  for (var i = 0; i < 4; i++) this.u8(this.view.getUint8(i));
+};
+NbtWriter.prototype.i64 = function(v){
+  var b = BigInt(v) & 0xFFFFFFFFFFFFFFFFn;
+  for (var i = 7; i >= 0; i--) this.u8(Number((b >> BigInt(i * 8)) & 255n));
+};
+NbtWriter.prototype.str = function(s){
+  var enc = new TextEncoder().encode(s);
+  this.i16(enc.length);
+  for (var i = 0; i < enc.length; i++) this.u8(enc[i]);
+};
+var NBT = { byte:1, short:2, int:3, long:4, float:5, double:6, byteArray:7, string:8, list:9, compound:10, intArray:11, longArray:12 };
+NbtWriter.prototype.payload = function(tag){
+  var i;
+  switch (tag.t){
+    case "byte": this.u8(tag.v); break;
+    case "short": this.i16(tag.v); break;
+    case "int": this.i32(tag.v); break;
+    case "long": this.i64(tag.v); break;
+    case "string": this.str(tag.v); break;
+    case "list":
+      this.u8(NBT[tag.elem]); this.i32(tag.v.length);
+      for (i = 0; i < tag.v.length; i++) this.payload(tag.v[i]);
+      break;
+    case "compound":
+      Object.keys(tag.v).forEach(function(k){ this.named(k, tag.v[k]); }, this);
+      this.u8(0);
+      break;
+    case "longArray":
+      this.i32(tag.v.length);
+      for (i = 0; i < tag.v.length; i++) this.i64(tag.v[i]);
+      break;
+    case "intArray":
+      this.i32(tag.v.length);
+      for (i = 0; i < tag.v.length; i++) this.i32(tag.v[i]);
+      break;
+    default: throw new Error("NBT no soportado: " + tag.t);
+  }
+};
+NbtWriter.prototype.named = function(name, tag){
+  this.u8(NBT[tag.t]); this.str(name); this.payload(tag);
+};
+function nInt(v){ return { t:"int", v:v }; }
+function nLong(v){ return { t:"long", v:BigInt(v) }; }
+function nStr(v){ return { t:"string", v:v }; }
+function nCompound(v){ return { t:"compound", v:v }; }
+function nVec(x, y, z){ return nCompound({ x:nInt(x), y:nInt(y), z:nInt(z) }); }
+
+function buildLitematicNbt(){
+  var bb = state.bounds;
+  var palette = [{ id:"minecraft:air" }].concat(state.materials.map(function(m){ return m.block; }));
+  var indexOf = {};
+  palette.forEach(function(b, i){ indexOf[b.id] = i; });
+  var indices = new Array(bb.x * bb.y * bb.z).fill(0);
+  state.voxels.forEach(function(v){
+    indices[(v.y * bb.z + v.z) * bb.x + v.x] = indexOf[v.block.id];
+  });
+  var bits = Math.max(2, 32 - Math.clz32(palette.length - 1));
+  var longs = new Array(Math.ceil(indices.length * bits / 64)).fill(0n);
+  indices.forEach(function(idx, i){
+    var bitPos = i * bits, li = Math.floor(bitPos / 64), off = bitPos % 64;
+    longs[li] |= BigInt(idx) << BigInt(off);
+    if (off + bits > 64) longs[li + 1] |= BigInt(idx) >> BigInt(64 - off);
+  });
+  var now = Date.now();
+  var emptyList = { t:"list", elem:"compound", v:[] };
+  var root = nCompound({
+    Version: nInt(7),
+    SubVersion: nInt(1),
+    MinecraftDataVersion: nInt(3953),
+    Metadata: nCompound({
+      Name: nStr("Chibi " + bb.x + "x" + bb.y + "x" + bb.z),
+      Author: nStr("Chibi 3D"),
+      Description: nStr("Estatua chibi hueca con relieve " + state.relief +
+        " (total " + bb.x + "x" + bb.y + "x" + bb.z +
+        "). El frente mira al sur (+Z)."),
+      RegionCount: nInt(1),
+      TotalBlocks: nInt(state.voxels.length),
+      TotalVolume: nInt(bb.x * bb.y * bb.z),
+      TimeCreated: nLong(now),
+      TimeModified: nLong(now),
+      EnclosingSize: nVec(bb.x, bb.y, bb.z)
+    }),
+    Regions: nCompound({
+      Chibi: nCompound({
+        Position: nVec(0, 0, 0),
+        Size: nVec(bb.x, bb.y, bb.z),
+        BlockStatePalette: { t:"list", elem:"compound", v: palette.map(function(b){
+          return nCompound({ Name: nStr(b.id) });
+        }) },
+        BlockStates: { t:"longArray", v: longs },
+        TileEntities: emptyList,
+        Entities: emptyList,
+        PendingBlockTicks: emptyList,
+        PendingFluidTicks: emptyList
+      })
+    })
+  });
+  var w = new NbtWriter();
+  w.named("", root);
+  return new Uint8Array(w.bytes);
+}
+/* gzip con bloques deflate almacenados: válido en cualquier lector,
+   sin depender de CompressionStream. */
+var CRC_TABLE = (function(){
+  var t = new Uint32Array(256);
+  for (var n = 0; n < 256; n++){
+    var c = n;
+    for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(bytes){
+  var c = 0xFFFFFFFF;
+  for (var i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 255] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function gzipStore(bytes){
+  var out = [0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 255];
+  var pos = 0;
+  do {
+    var len = Math.min(65535, bytes.length - pos);
+    var last = pos + len >= bytes.length;
+    out.push(last ? 1 : 0, len & 255, (len >> 8) & 255, (~len) & 255, ((~len) >> 8) & 255);
+    for (var i = 0; i < len; i++) out.push(bytes[pos + i]);
+    pos += len;
+  } while (pos < bytes.length);
+  var crc = crc32(bytes), size = bytes.length >>> 0;
+  out.push(crc & 255, (crc >> 8) & 255, (crc >> 16) & 255, (crc >> 24) & 255);
+  out.push(size & 255, (size >> 8) & 255, (size >> 16) & 255, (size >> 24) & 255);
+  return new Uint8Array(out);
+}
+/* Re-lectura de comprobación: parsea el NBT generado y verifica
+   dimensiones, paleta y conteo de bloques no-aire. */
+function parseNbt(bytes){
+  var pos = 0, view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  function u8(){ return bytes[pos++]; }
+  function i16(){ var v = view.getInt16(pos); pos += 2; return v; }
+  function i32(){ var v = view.getInt32(pos); pos += 4; return v; }
+  function i64(){ var v = view.getBigInt64(pos); pos += 8; return v; }
+  function str(){
+    var len = view.getUint16(pos); pos += 2;
+    var s = new TextDecoder().decode(bytes.subarray(pos, pos + len)); pos += len;
+    return s;
+  }
+  function payload(type){
+    var i, n, out;
+    switch (type){
+      case 1: return view.getInt8(pos++);
+      case 2: return i16();
+      case 3: return i32();
+      case 4: return i64();
+      case 5: var f = view.getFloat32(pos); pos += 4; return f;
+      case 6: var d = view.getFloat64(pos); pos += 8; return d;
+      case 7: n = i32(); out = bytes.subarray(pos, pos + n); pos += n; return out;
+      case 8: return str();
+      case 9:
+        var et = u8(); n = i32(); out = [];
+        for (i = 0; i < n; i++) out.push(payload(et));
+        return out;
+      case 10:
+        out = {};
+        while (true){
+          var t = u8(); if (t === 0) break;
+          out[str()] = payload(t);
+        }
+        return out;
+      case 11: n = i32(); out = []; for (i = 0; i < n; i++) out.push(i32()); return out;
+      case 12: n = i32(); out = []; for (i = 0; i < n; i++) out.push(i64()); return out;
+      default: throw new Error("Tipo NBT desconocido " + type);
+    }
+  }
+  var rootType = u8(); str();
+  if (rootType !== 10) throw new Error("La raíz NBT no es un compound");
+  var root = payload(10);
+  if (pos !== bytes.length) throw new Error("Sobran bytes al final del NBT");
+  return root;
+}
+function verifyLitematic(nbtBytes){
+  var root = parseNbt(nbtBytes);
+  var region = root.Regions.Chibi;
+  var bb = state.bounds;
+  if (region.Size.x !== bb.x || region.Size.y !== bb.y || region.Size.z !== bb.z) throw new Error("Dimensiones incorrectas");
+  var palette = region.BlockStatePalette;
+  var bits = Math.max(2, 32 - Math.clz32(palette.length - 1));
+  var mask = (1n << BigInt(bits)) - 1n;
+  var nonAir = 0, total = bb.x * bb.y * bb.z;
+  for (var i = 0; i < total; i++){
+    var bitPos = i * bits, li = Math.floor(bitPos / 64), off = bitPos % 64;
+    var val = (BigInt.asUintN(64, region.BlockStates[li]) >> BigInt(off)) & mask;
+    if (off + bits > 64){
+      val |= (BigInt.asUintN(64, region.BlockStates[li + 1]) << BigInt(64 - off)) & mask;
+    }
+    if (val !== 0n) nonAir++;
+    if (Number(val) >= palette.length) throw new Error("Índice fuera de paleta");
+  }
+  if (nonAir !== state.voxels.length) throw new Error("Conteo no-aire " + nonAir + " ≠ " + state.voxels.length);
+  if (root.Metadata.TotalBlocks !== state.voxels.length) throw new Error("TotalBlocks no coincide");
+  return { palette: palette.map(function(p){ return p.Name; }), nonAir: nonAir, bits: bits };
+}
+
+/* ============================================================
+   8) Carga de skin y refresco general
+   ============================================================ */
+function refresh(){
+  if (!state.skinData) return;
+  buildVoxels();
+  renderMaterials();
+  renderStage();
+}
+function skinFromImage(img, name, opts){
+  opts = opts || {};
+  var source = opts.source || "archivo";
+  var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+  var scale = w / 64;
+  var ok = Number.isInteger(scale) && scale >= 1 && (h === 64 * scale || h === 32 * scale);
+  if (!ok){
+    /* error sin perder la skin que ya estaba cargada */
+    showMsg(source === "nombre" ? "name" : "file",
+      "Eso no parece una skin: mide " + w + "×" + h + ". Debe ser 64×64 o 64×32.");
+    return false;
+  }
+  var c = document.createElement("canvas"); c.width = 64; c.height = 64;
+  var ctx = c.getContext("2d", { willReadFrequently: true });
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, 64, 64);
+  ctx.drawImage(img, 0, 0, 64, h / scale);
+  state.skinData = ctx.getImageData(0, 0, 64, 64).data;
+  state.skinName = name;
+  state.skinSource = source;
+  state.skinLabel = source === "ejemplo" ? "Steve"
+    : source === "archivo" ? name.replace(/\.[^.]+$/, "") : name;
+  state.oldSkin = h === 32 * scale;
+  /* slim solo lo afirma quien lo sabe (API por nombre o el ejemplo);
+     un PNG subido no trae el dato y manda el selector de brazos */
+  state.detectedSlim = opts.slim === undefined ? null : !!opts.slim;
+  var thumb = document.createElement("canvas"); thumb.width = 64; thumb.height = 64;
+  thumb.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(state.skinData), 64, 64), 0, 0);
+  $("skinThumb").src = thumb.toDataURL("image/png");
+  clearMsg("name"); clearMsg("file");
+  applyArms(false);
+  refresh();
+  updateSkinChip();
+  return true;
+}
+function effectiveSlim(){
+  if (state.oldSkin) return false;
+  if (state.armsMode === "slim") return true;
+  if (state.armsMode === "classic") return false;
+  return state.detectedSlim === true;
+}
+function applyArms(rebuild){
+  state.slim = effectiveSlim();
+  document.querySelectorAll("[data-arms]").forEach(function(b){
+    b.setAttribute("aria-pressed", b.dataset.arms === state.armsMode ? "true" : "false");
+    b.disabled = state.oldSkin;
+  });
+  $("armsAutoSub").textContent = state.oldSkin ? "clásico"
+    : state.detectedSlim === null ? "sin detectar"
+    : state.detectedSlim ? "slim" : "clásico";
+  $("armsHint").hidden = !state.oldSkin;
+  if (rebuild && state.skinData){ buildVoxels(); renderMaterials(); renderStage(); }
+}
+function setSlim(slim, rebuild){
+  state.armsMode = slim ? "slim" : "classic";
+  applyArms(rebuild);
+}
+/* Ajustes persistentes (solo preferencias de la herramienta, nunca la
+   skin): funcionan igual en GitHub Pages, sin servidor. */
+var SETTINGS_KEY = "chibi3d-ajustes-v1";
+function saveSettings(){
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+      relief: state.relief, palette: state.palette, armsMode: state.armsMode,
+      jacket: $("optJacket").checked, bg: $("stage").dataset.bg
+    }));
+  } catch (e) {}
+}
+function setPressed(attr, value){
+  document.querySelectorAll("[" + attr + "]").forEach(function(b){
+    var v = b.dataset[attr.replace(/^data-/, "").replace(/-([a-z])/g, function(m, ch){ return ch.toUpperCase(); })];
+    b.setAttribute("aria-pressed", String(v) === String(value) ? "true" : "false");
+  });
+}
+var BG_ORDER = ["dark", "light", "transparent"];
+var BG_LABEL = { dark: "Oscuro", light: "Claro", transparent: "Transparente" };
+var BG_ICON = {
+  dark: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>',
+  light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  transparent: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18M12 3v18"/>'
+};
+function setBg(bg){
+  $("stage").dataset.bg = bg;
+  $("bgIcon").innerHTML = BG_ICON[bg];
+  var label = "Fondo de la vista previa: " + BG_LABEL[bg].toLowerCase() + ". Cambiar";
+  $("bgBtn").title = label;
+  $("bgBtn").setAttribute("aria-label", label);
+}
+function applySettingsUI(){
+  setPressed("data-relief", state.relief);
+  setPressed("data-palette", state.palette);
+  setBg($("stage").dataset.bg);
+  applyArms(false);
+}
+function loadSettings(){
+  var saved = null;
+  try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null"); } catch (e) {}
+  if (saved){
+    if (saved.relief === "none" || saved.relief === "suave") state.relief = saved.relief;
+    if (saved.palette === "plana" || saved.palette === "amplia") state.palette = saved.palette;
+    if (["auto", "classic", "slim"].indexOf(saved.armsMode) >= 0) state.armsMode = saved.armsMode;
+    if (BG_ORDER.indexOf(saved.bg) >= 0) $("stage").dataset.bg = saved.bg;
+    $("optJacket").checked = saved.jacket !== false;
+  }
+  applySettingsUI();
+}
+function loadSkinFile(file){
+  if (!file) return;
+  var isPng = file.type === "image/png" || /\.png$/i.test(file.name || "");
+  if (!isPng){
+    showMsg("file", "Ese archivo no es un PNG. Sube la skin en formato PNG (64×64 o 64×32).");
+    return;
+  }
+  var url = URL.createObjectURL(file);
+  var img = new Image();
+  img.onload = function(){ skinFromImage(img, file.name, { source: "archivo" }); URL.revokeObjectURL(url); };
+  img.onerror = function(){
+    showMsg("file", "No pude leer ese archivo. Prueba con otro PNG.");
+    URL.revokeObjectURL(url);
+  };
+  img.src = url;
+}
+function fallbackSkin(){
+  /* Skin programática de emergencia si el ejemplo no carga. */
+  var c = document.createElement("canvas"); c.width = 64; c.height = 64;
+  var x = c.getContext("2d");
+  function r(fx, fy, w, h, col){ x.fillStyle = col; x.fillRect(fx, fy, w, h); }
+  r(0, 0, 64, 64, "#00000000");
+  r(8, 0, 8, 8, "#2b2118"); r(0, 8, 32, 8, "#c8966c"); r(8, 8, 8, 2, "#2b2118");
+  r(9, 12, 2, 1, "#ffffff"); r(13, 12, 2, 1, "#ffffff"); r(10, 12, 1, 1, "#3a5f8a"); r(13, 12, 1, 1, "#3a5f8a");
+  r(20, 20, 8, 12, "#2e7d8c"); r(16, 20, 4, 12, "#2e7d8c"); r(28, 20, 4, 12, "#2e7d8c"); r(32, 20, 8, 12, "#2e7d8c");
+  r(44, 20, 4, 12, "#c8966c"); r(36, 52, 4, 12, "#c8966c");
+  r(4, 20, 4, 12, "#3b3f8f"); r(20, 52, 4, 12, "#3b3f8f");
+  var img = new Image();
+  img.onload = function(){ skinFromImage(img, "steve", { slim:false, source:"ejemplo" }); };
+  img.src = c.toDataURL("image/png");
+}
+
+/* Carga por nombre de usuario (Java).
+   El host puede bloquear fetch a APIs externas (connect-src) aunque
+   las imágenes sí pasen (img-src), así que la cadena no depende de
+   JSON: PlayerDB verifica existencia y modelo slim si responde;
+   si fetch falla, la skin se carga como IMAGEN con CORS desde
+   mc-heads/minotar/crafthead y se procesa en canvas local.
+   Esos servicios devuelven la skin por defecto si el usuario no
+   existe: se reconoce por su firma (FNV-1a de los píxeles 64×64)
+   y no se acepta como skin real sin verificación de la API. */
+var DEFAULT_SKIN_SIGS = { "2799ed77":1, "83104154":1 };
+function fetchJson(url, ms){
+  var ctrl = ("AbortController" in window) ? new AbortController() : null;
+  var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, ms || 8000) : null;
+  return fetch(url, ctrl ? { signal: ctrl.signal } : undefined).then(function(r){
+    if (timer) clearTimeout(timer);
+    return r.json().catch(function(){ return null; }).then(function(j){
+      return { status: r.status, ok: r.ok, json: j };
+    });
+  }, function(err){ if (timer) clearTimeout(timer); throw err; });
+}
+function imageSkinUrls(name){
+  var n = encodeURIComponent(name);
+  return [
+    "https://mc-heads.net/skin/" + n,
+    "https://minotar.net/skin/" + n,
+    "https://crafthead.net/skin/" + n
+  ];
+}
+function loadImageUrl(url){
+  return new Promise(function(resolve, reject){
+    var img = new Image();
+    img.crossOrigin = "anonymous";
+    var timer = setTimeout(function(){ img.onload = img.onerror = null; reject(new Error("timeout")); }, 10000);
+    img.onload = function(){ clearTimeout(timer); resolve(img); };
+    img.onerror = function(){ clearTimeout(timer); reject(new Error("img")); };
+    img.src = url;
+  });
+}
+function skinSignature(img){
+  try {
+    var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+    if (!w || w % 64 !== 0 || (h !== w && h !== w / 2)) return null;
+    var c = document.createElement("canvas"); c.width = 64; c.height = 64;
+    var ctx = c.getContext("2d", { willReadFrequently: true });
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, 0, 0, 64, h * 64 / w);
+    var data = ctx.getImageData(0, 0, 64, 64).data;
+    var hash = 0x811c9dc5;
+    for (var i = 0; i < data.length; i += 4){
+      /* píxeles transparentes cuentan como cero: el RGB que traiga
+         el PNG bajo alfa 0 no es parte de la skin */
+      var a = data[i+3];
+      for (var k = 0; k < 4; k++){
+        hash ^= a < 128 ? 0 : data[i+k];
+        hash = Math.imul(hash, 0x01000193) >>> 0;
+      }
+    }
+    return ("0000000" + hash.toString(16)).slice(-8);
+  } catch (e) { return null; }
+}
+/* Primera imagen que cargue y no sea la skin por defecto; si solo
+   cargan skins por defecto, devuelve esa marcada isDefault. */
+function trySkinImages(urls){
+  var fallback = null;
+  function step(idx){
+    if (idx >= urls.length){
+      return fallback ? Promise.resolve(fallback) : Promise.reject(new Error("img"));
+    }
+    return loadImageUrl(urls[idx]).then(function(img){
+      var sig = skinSignature(img);
+      if (sig && DEFAULT_SKIN_SIGS[sig]){
+        if (!fallback) fallback = { img: img, isDefault: true };
+        return step(idx + 1);
+      }
+      return { img: img, isDefault: false };
+    }, function(){ return step(idx + 1); });
+  }
+  return step(0);
+}
+function playerDbUser(name){
+  return fetchJson("https://playerdb.co/api/player/minecraft/" + encodeURIComponent(name), 4000)
+    .then(function(r){
+      if (r.status === 400 || r.status === 404) throw { notFound: true };
+      var p = r.json && r.json.data && r.json.data.player;
+      if (!r.ok || !p) throw new Error("playerdb");
+      var slim = false;
+      try {
+        var tex = JSON.parse(atob(p.properties[0].value));
+        slim = !!(tex.textures && tex.textures.SKIN && tex.textures.SKIN.metadata &&
+                  tex.textures.SKIN.metadata.model === "slim");
+      } catch (e) {}
+      var urls = [];
+      if (p.skin_texture) urls.push(p.skin_texture.replace(/^http:/, "https:"));
+      return { username: p.username, slim: slim, urls: urls.concat(imageSkinUrls(p.username)) };
+    });
+}
+function mineToolsUser(name){
+  return fetchJson("https://api.minetools.eu/uuid/" + encodeURIComponent(name), 6000)
+    .then(function(r){
+      var j = r.json;
+      if (j && j.status === "ERR") throw { notFound: true };
+      if (!r.ok || !j || !j.id) throw new Error("minetools");
+      return { username: j.name || name, uuid: j.id };
+    });
+}
+var loadingUser = false;
+function loadByUsername(raw){
+  var name = (raw || "").trim();
+  if (loadingUser) return Promise.resolve(false);
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(name)){
+    showMsg("name", "Usuario inválido: de 3 a 16 caracteres, solo letras, números y _.");
+    return Promise.resolve(false);
+  }
+  loadingUser = true;
+  clearMsg("name");
+  $("userBtn").disabled = true;
+  $("userBtn").textContent = "Cargando…";
+  $("userForm").setAttribute("aria-busy", "true");
+  setDownloadsEnabled(false);
+  function accept(img, username, slim){
+    var opts = { source: "nombre" };
+    if (slim !== undefined) opts.slim = slim;
+    if (!skinFromImage(img, username, opts)) throw new Error("skin");
+    return true;
+  }
+  return playerDbUser(name).then(function(info){
+    /* existencia verificada: se acepta aunque sea la skin por defecto */
+    return trySkinImages(info.urls).then(function(res){
+      return accept(res.img, info.username, info.slim);
+    });
+  }, function(err){
+    if (err && err.notFound) throw err;
+    /* fetch bloqueado o API caída: ruta de imagen directa */
+    return trySkinImages(imageSkinUrls(name)).then(function(res){
+      if (!res.isDefault) return accept(res.img, name, undefined);
+      /* solo skin por defecto: o no existe, o usa la de serie.
+         MineTools decide si responde; si no, manda la imagen. */
+      return mineToolsUser(name).then(function(info){
+        return accept(res.img, info.username, false);
+      }, function(e2){
+        if (e2 && e2.notFound) throw e2;
+        throw { notFound: true };
+      });
+    }, function(){
+      /* ni imagen ni PlayerDB: último intento por UUID */
+      return mineToolsUser(name).then(function(info){
+        var urls = [
+          "https://crafthead.net/skin/" + info.uuid,
+          "https://crafatar.com/skins/" + info.uuid
+        ].concat(imageSkinUrls(info.username));
+        return trySkinImages(urls).then(function(res){
+          return accept(res.img, info.username, undefined);
+        });
+      });
+    });
+  }).catch(function(err){
+    showMsg("name", err && err.notFound
+      ? "No existe una cuenta Java con ese nombre. Revisa la ortografía o sube el PNG en Archivo."
+      : "No se pudo cargar la skin. Reintenta, o sube el PNG en Archivo.");
+    return false;
+  }).then(function(ok){
+    loadingUser = false;
+    $("userBtn").textContent = "Cargar";
+    $("userForm").removeAttribute("aria-busy");
+    updateUserBtn();
+    setDownloadsEnabled(true);
+    return ok;
+  });
+}
+
+/* ---------------- controles ---------------- */
+/* Pestañas Nombre | Archivo */
+function activateTab(which, focus){
+  var nombre = which === "nombre";
+  $("tabNombre").setAttribute("aria-selected", nombre ? "true" : "false");
+  $("tabArchivo").setAttribute("aria-selected", nombre ? "false" : "true");
+  $("tabNombre").tabIndex = nombre ? 0 : -1;
+  $("tabArchivo").tabIndex = nombre ? -1 : 0;
+  $("panelNombre").hidden = !nombre;
+  $("panelArchivo").hidden = nombre;
+  if (focus) $(nombre ? "tabNombre" : "tabArchivo").focus();
+}
+$("tabNombre").addEventListener("click", function(){ activateTab("nombre"); });
+$("tabArchivo").addEventListener("click", function(){ activateTab("archivo"); });
+["tabNombre", "tabArchivo"].forEach(function(id){
+  $(id).addEventListener("keydown", function(e){
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft"){
+      e.preventDefault();
+      activateTab(id === "tabNombre" ? "archivo" : "nombre", true);
+    }
+  });
+});
+/* Validación en línea del nombre */
+function updateUserBtn(){
+  var name = $("userInput").value.trim();
+  var badChars = /[^A-Za-z0-9_]/.test(name);
+  if (badChars) showMsg("name", "Solo letras, números y guion bajo (_), sin espacios.");
+  else if (!$("nameMsg").hidden && $("nameMsg").textContent.indexOf("Solo letras") === 0) clearMsg("name");
+  $("userBtn").disabled = loadingUser || name.length < 3 || badChars;
+}
+$("userInput").addEventListener("input", updateUserBtn);
+$("userForm").addEventListener("submit", function(e){
+  e.preventDefault();
+  var name = $("userInput").value.trim();
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(name)){
+    showMsg("name", "Escribe un usuario de 3 a 16 caracteres: letras, números y _.");
+    $("userInput").focus();
+    return;
+  }
+  loadByUsername(name);
+});
+$("dropBtn").addEventListener("click", function(){ $("fileInput").click(); });
+$("fileInput").addEventListener("change", function(e){ loadSkinFile(e.target.files[0]); e.target.value = ""; });
+["dragenter", "dragover"].forEach(function(ev){
+  window.addEventListener(ev, function(e){ e.preventDefault(); document.body.classList.add("dropping"); });
+});
+["dragleave", "drop"].forEach(function(ev){
+  window.addEventListener(ev, function(e){
+    e.preventDefault();
+    if (ev === "drop" && e.dataTransfer.files.length){
+      activateTab("archivo");
+      loadSkinFile(e.dataTransfer.files[0]);
+    }
+    document.body.classList.remove("dropping");
+  });
+});
+$("optJacket").addEventListener("change", function(){ refresh(); saveSettings(); });
+document.querySelectorAll("[data-arms]").forEach(function(btn){
+  btn.addEventListener("click", function(){
+    state.armsMode = btn.dataset.arms;
+    applyArms(true);
+    saveSettings();
+  });
+});
+document.querySelectorAll("[data-relief]").forEach(function(btn){
+  btn.addEventListener("click", function(){
+    state.relief = btn.dataset.relief;
+    setPressed("data-relief", state.relief);
+    buildVoxels(); renderMaterials(); renderStage(); saveSettings();
+  });
+});
+document.querySelectorAll("[data-palette]").forEach(function(btn){
+  btn.addEventListener("click", function(){
+    state.palette = btn.dataset.palette;
+    setPressed("data-palette", state.palette);
+    buildVoxels(); renderMaterials(); renderStage(); saveSettings();
+  });
+});
+$("spinBtn").addEventListener("click", function(){ window.__setSpin(!state.spinning); });
+$("bgBtn").addEventListener("click", function(){
+  var next = BG_ORDER[(BG_ORDER.indexOf($("stage").dataset.bg) + 1) % BG_ORDER.length];
+  setBg(next);
+  renderStage(); saveSettings();
+});
+$("resetBtn").addEventListener("click", function(){
+  state.yaw = HOME.yaw; state.pitch = HOME.pitch; state.zoom = HOME.zoom; renderStage();
+});
+modelCanvas.addEventListener("keydown", function(e){
+  var step = 0.16, handled = true;
+  if (e.key === "ArrowLeft") state.yaw -= step;
+  else if (e.key === "ArrowRight") state.yaw += step;
+  else if (e.key === "ArrowUp") state.pitch = Math.min(1.45, state.pitch + step);
+  else if (e.key === "ArrowDown") state.pitch = Math.max(-1.45, state.pitch - step);
+  else if (e.key === "+" || e.key === "=") state.zoom = Math.min(1.7, state.zoom * 1.1);
+  else if (e.key === "-") state.zoom = Math.max(0.55, state.zoom * 0.9);
+  else if (e.key === "0"){ state.yaw = HOME.yaw; state.pitch = HOME.pitch; state.zoom = HOME.zoom; }
+  else handled = false;
+  if (handled){ e.preventDefault(); renderStage(); }
+});
+$("resetSettingsBtn").addEventListener("click", function(){
+  state.relief = "suave";
+  state.palette = "plana"; state.armsMode = "auto";
+  $("stage").dataset.bg = "dark";
+  $("optJacket").checked = true;
+  window.__setSpin(false);
+  try { localStorage.removeItem(SETTINGS_KEY); } catch (e) {}
+  applySettingsUI();
+  refresh();
+  toast("Ajustes restablecidos");
+});
+/* Descargas */
+function downloadLitematic(){
+  try {
+    var nbt = buildLitematicNbt();
+    verifyLitematic(nbt);
+    var filename = baseName() + ".litematic";
+    download(new Blob([gzipStore(nbt)], { type: "application/octet-stream" }), filename);
+    lockDownloads();
+    toast("Descargado el .litematic");
+  } catch (err) {
+    toast("Algo falló al generar el .litematic: " + err.message);
+  }
+}
+$("dlLitematic").addEventListener("click", downloadLitematic);
+$("dlLitematicMobile").addEventListener("click", downloadLitematic);
+$("dlObj").addEventListener("click", function(){
+  var out = buildObj(), name = baseName();
+  download(new Blob([out.obj], { type: "text/plain" }), name + ".obj");
+  setTimeout(function(){
+    download(new Blob([out.mtl], { type: "text/plain" }), name + ".mtl");
+  }, 400);
+  lockDownloads();
+  toast("Descargados los dos archivos OBJ — guárdalos juntos");
+});
+$("dlBbmodel").addEventListener("click", function(){
+  var filename = baseName() + ".bbmodel";
+  download(new Blob([buildBbmodel()], { type: "application/json" }), filename);
+  lockDownloads();
+  toast("Descargado el .bbmodel");
+});
+$("copyMats").addEventListener("click", function(){
+  var bb = state.bounds;
+  var lines = ["Materiales de la estatua chibi " + bb.x + "×" + bb.y + "×" + bb.z +
+    " (huella " + bb.x + "×" + bb.z + ", altura " + bb.y +
+    ", relieve " + state.relief + ", " + state.voxels.length + " bloques, hueca)"];
+  state.materials.forEach(function(m){
+    lines.push("- " + m.block.name + " (" + m.block.id + "): " + m.count + " · " + stacksText(m.count));
+  });
+  var text = lines.join("\n");
+  function done(){ toast("Lista de materiales copiada"); }
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done, function(){ fallbackCopy(text); done(); });
+  } else { fallbackCopy(text); done(); }
+});
+function fallbackCopy(text){
+  var ta = document.createElement("textarea");
+  ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand("copy"); } catch (e) {}
+  ta.remove();
+}
+window.addEventListener("resize", renderStage);
+
+
+/* ---------------- arranque ---------------- */
+loadSettings();
+updateUserBtn();
+(function(){
+  var img = new Image();
+  img.onload = function(){ if (!skinFromImage(img, "steve", { slim:false, source:"ejemplo" })) fallbackSkin(); };
+  img.onerror = fallbackSkin;
+  img.src = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAABL1BMVEUBAABGOqUwKHIAr6+qfWaWX0EAaGgAf38AqKgAmZlqQDB1Ry8qHQ0mIVs/Pz9ra2uHVTuWb1soKCgAYGBWScwmGgoAzMwvHw86MYkkGAgoGwoAW1sAAABRMSUAnp4pHAwsHg6GUzQrHg2BUzkfEAsmGAsoGg0nGwstHQ4tIBCaY0QzJBFFIg6cZ0gjFwkkGAomGgwoGwsoHAsrHg4sHhEvIhEyIxBBIQw6KBRiQy9SPYl0SC+KTD2EUjGHWDqIWjmKWTucY0WcaUydak+iake0hG27iXL///8vIA1CHQo0JRI/KhVCKhJSKCZtQypvRSx6TjOAUzSDVTuPXj6QXkOWX0CcY0aaZEqfaEmcclysdlqze2K1e2etgG23gnK2iWy+iGy9i3K9jnK9jnTGloCtoI9HAAAAAXRSTlMAQObYZgAAAwBJREFUWMPtlmd7okAQxyNL2UX04O4QhAvNWNN7v/Tkeu+9ff/PcLO7bqIYA8a3/h8fdyjzY2aZh5mpqa4Mowq/6kyxq6lRZVQdBwDVos50C4Dj2BzwAPR8dEDVoTk4BgfcKgLDtp1xAMx/HIDthPYMBcR6HN/mLYQ2yDBGfo2eZzfDjXb7UeKsVO3EaLc3wqbteaIu8gDsKExmkySZffY0WplNwsimgG5dZAKiuh2uLi+Gyc8//37//fIkXFxeDe16JOoiO4JGK/Ka0bp8Jn//fH58vB41vajV8ERd5EjBW1p4eLR1drHz7XznQt46eriwBCdFXeQANOpr+8rBh68/dP3X6esDZX+t3qCbyOsiew+81vZJJy6+e7+5tzf3tlaMOyfbLS8SdZEJiONOPK8c7r58sfl4bu7Nq93DT/Mf5ztQS7QuinGuWrgPugsSxxVeS5V7XYnzuFLB+rQ+nQ3g34QBQAU0LgCDvz5WCgMASSpJBRAsdHU1TfNJUDut1YIAbC3AGCOEMbcRWxHoClDqAxQ0VdUwDsAfIbBVTO8GAJgawiig11MAqQ/AbkQ4IOAJtoq4MAMjBr0Z4KuqD9cDAn/cJggTDoCgbogADBek+r5PCHUjBEyfecOxoiimDDLBoGs/wHULdC8oAHxUwh9KAKYidoA5wJJlxbwO0LsHFAABYAaAPaDeADE5wGIAy+oBSNLAWxAAjW3iJYA+mQLM/ggEQLoCIOaFiNgwKvDjACUFKJcFoFy+A9JUTSOEBsABYLNtUDhAVmgkkEoPgDuKFVIpUWDBBQAtMtfFhLgFDrBkFkkGgEUEBCLKm8AffTL4WWY6gokmmmiiUeYFPKwr5x44QGMB8LDBYpQUcgN65wWX9gkQfOODgbkgG1C6bDQBNAmt2+rzA6RSb6fCA219FMC1c8FQQGpeGDoXDAeU+LxwCRAtLS8glQIFWBxg9s0F2QCeiskArCubOSOQUgCFA8ycgPS8oHRzp6MNTSUHoL/dsydb4wAgd8tio821gP/oPFz1ouD5GQAAAABJRU5ErkJggg==";
+})();
+
+/* Ganchos de comprobación (consola / pruebas): estado y exportaciones. */
+window.Chibi3D = {
+  state: function(){
+    return {
+      skin: state.skinName, slim: state.slim, armsMode: state.armsMode,
+      detectedSlim: state.detectedSlim, oldSkin: state.oldSkin, skinSource: state.skinSource, palette: state.palette,
+      relief: state.relief, reliefDepth: reliefDepth(), reliefVoxels: state.reliefVoxels,
+      jacket: $("optJacket").checked, spinning: state.spinning, bg: $("stage").dataset.bg,
+      bounds: state.bounds,
+      voxels: state.voxels.length,
+      materialsTotal: state.materials.reduce(function(s, m){ return s + m.count; }, 0),
+      materials: state.materials.map(function(m){ return { id: m.block.id, count: m.count }; })
+    };
+  },
+  exports: function(){
+    var obj = buildObj();
+    var bb = JSON.parse(buildBbmodel());
+    var nbt = buildLitematicNbt();
+    var check = verifyLitematic(nbt);
+    var gz = gzipStore(nbt);
+    return {
+      objFaces: obj.faces,
+      objVertices: (obj.obj.match(/^v /gm) || []).length,
+      bbElements: bb.elements.length,
+      bbOutlinerChildren: bb.outliner[0].children.length,
+      bbTexture: bb.textures[0].source.slice(0, 22),
+      litematic: check,
+      litematicGzipBytes: gz.length,
+      litematicMagic: [gz[0], gz[1], gz[2]]
+    };
+  },
+  voxels: function(){ return state.voxels.map(function(v){ return [v.x, v.y, v.z]; }); },
+  loadByUsername: loadByUsername,
+  skinSignature: skinSignature,
+  setSlim: function(slim){ setSlim(slim, true); },
+  loadSkinImage: function(img, name, opts){ return skinFromImage(img, name, opts); },
+  setAngle: function(yaw, pitch){ state.yaw = yaw; state.pitch = pitch; renderStage(); }
+};
+</script>
+</body>
+</html>
